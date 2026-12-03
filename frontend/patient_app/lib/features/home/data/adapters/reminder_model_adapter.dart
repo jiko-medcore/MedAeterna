@@ -11,8 +11,7 @@ class ReminderModelAdapter extends TypeAdapter<ReminderModel> {
       title: reader.readString(),
       subtitle: reader.readString(),
       tagText: reader.readString(),
-      tagColor: reader.read(), // Uses ColorAdapter
-      icon: reader.read(), // Uses IconDataAdapter
+      tagType: reader.readString(),
       time: reader.readString(),
       imageUrl: reader.read(), // Nullable String
       isCompleted: reader.readBool(),
@@ -26,8 +25,7 @@ class ReminderModelAdapter extends TypeAdapter<ReminderModel> {
     writer.writeString(obj.title);
     writer.writeString(obj.subtitle);
     writer.writeString(obj.tagText);
-    writer.write(obj.tagColor);
-    writer.write(obj.icon);
+    writer.writeString(obj.tagType);
     writer.writeString(obj.time);
     writer.write(obj.imageUrl);
     writer.writeBool(obj.isCompleted);

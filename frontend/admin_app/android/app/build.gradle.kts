@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -8,15 +10,32 @@ plugins {
 android {
     namespace = "com.example.admin_app"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
+    val preferredNdk = flutter.ndkVersion
+    val localPropsFile = rootProject.file("local.properties")
+    val sdkDirPath = if (localPropsFile.exists()) {
+        Properties().apply {
+            localPropsFile.inputStream().use { load(it) }
+        }.getProperty("sdk.dir")
+    } else {
+        null
+    }
+    ndkVersion = if (sdkDirPath != null && !file("$sdkDirPath/ndk/$preferredNdk/source.properties").exists()) {
+        val installedNdks = file("$sdkDirPath/ndk")
+            .listFiles()
+            ?.filter { it.isDirectory && file("${it.absolutePath}/source.properties").exists() }
+            ?.map { it.name }
+            ?.sorted()
+            .orEmpty()
+        installedNdks.lastOrNull { it.startsWith("28.") }
+            ?: installedNdks.lastOrNull()
+            ?: preferredNdk
+    } else {
+        preferredNdk
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_11.toString()
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 
     defaultConfig {
@@ -41,4 +60,10 @@ android {
 
 flutter {
     source = "../.."
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
 }

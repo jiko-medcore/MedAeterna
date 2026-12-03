@@ -16,26 +16,13 @@ class NotificationService {
 
   Future<void> init() async {
     tz.initializeTimeZones();
+    _configureLocalTimezone();
 
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@mipmap/ic_launcher');
 
     const InitializationSettings initializationSettings =
         InitializationSettings(android: initializationSettingsAndroid);
-
-    // fixed: initialize takes positional setting in some versions, or named 'initializationSettings' in others?
-    // checking error: "The named parameter 'settings' is required". So it's 'settings'.
-    // Wait, the error said: "The named parameter 'settings' is required" at line 29.
-    // Line 29 is: await flutterLocalNotificationsPlugin.initialize(
-    // So it expects `initialize(settings: initializationSettings, ...)` or similar?
-    // Actually, usually it is `initialize(initializationSettings, ...)` (positional).
-    // Let's try named 'initializationSettings' if 'settings' doesn't work?
-    // The error said `settings` is required. That's unusual for this plugin, but I will trust the error.
-    // Wait, looking at recent changelogs, v18 might have changed this?
-    // Or maybe I am using a very new dev version?
-    // Let's genericize: `initializationSettings` is usually the first arg.
-    // Error `Too many positional arguments: 0 expected` means NO positional args.
-    // So `initialize` is fully named now?
 
     await flutterLocalNotificationsPlugin.initialize(
       initializationSettings,
@@ -44,6 +31,33 @@ class NotificationService {
             // Handle notification tap
           },
     );
+
+    final androidPlugin = flutterLocalNotificationsPlugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    try {
+      await androidPlugin?.requestNotificationsPermission();
+    } catch (_) {
+      // Ignore permission prompt failures on unsupported platforms/tests.
+    }
+  }
+
+  void _configureLocalTimezone() {
+    final targetOffsetMs = DateTime.now().timeZoneOffset.inMilliseconds;
+    tz.Location? fallbackMatch;
+    for (final location in tz.timeZoneDatabase.locations.values) {
+      if (location.currentTimeZone.offset == targetOffsetMs) {
+        if (!location.name.startsWith('Etc/')) {
+          tz.setLocalLocation(location);
+          return;
+        }
+        fallbackMatch ??= location;
+      }
+    }
+    if (fallbackMatch != null) {
+      tz.setLocalLocation(fallbackMatch);
+    }
   }
 
   Future<void> scheduleNotification({
@@ -53,26 +67,64 @@ class NotificationService {
     required DateTime scheduledTime,
     required String frequency,
   }) async {
-    await flutterLocalNotificationsPlugin.zonedSchedule(
-      id,
-      title,
-      body,
-      tz.TZDateTime.from(scheduledTime, tz.local),
-      const NotificationDetails(
-        android: AndroidNotificationDetails(
-          'medcore_reminders',
-          'MedCore Reminders',
-          channelDescription: 'Reminders for medications and appointments',
-          importance: Importance.max,
-          priority: Priority.high,
-          ticker: 'ticker',
-        ),
+    final androidPlugin = flutterLocalNotificationsPlugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+
+    var scheduleMode = AndroidScheduleMode.exactAllowWhileIdle;
+    try {
+      final canExact = await androidPlugin?.canScheduleExactNotifications();
+      if (canExact == false) {
+        scheduleMode = AndroidScheduleMode.inexactAllowWhileIdle;
+      }
+    } catch (_) {
+      scheduleMode = AndroidScheduleMode.inexactAllowWhileIdle;
+    }
+
+    const notificationDetails = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'medcore_reminders',
+        'MedCore Reminders',
+        channelDescription: 'Reminders for medications and appointments',
+        importance: Importance.max,
+        priority: Priority.high,
+        ticker: 'ticker',
       ),
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
-      matchDateTimeComponents: _getMatchDateTimeComponents(frequency),
     );
+
+    final scheduledTzTime = tz.TZDateTime.from(scheduledTime, tz.local);
+    final matchComponents = _getMatchDateTimeComponents(frequency);
+
+    try {
+      await flutterLocalNotificationsPlugin.zonedSchedule(
+        id,
+        title,
+        body,
+        scheduledTzTime,
+        notificationDetails,
+        androidScheduleMode: scheduleMode,
+        uiLocalNotificationDateInterpretation:
+            UILocalNotificationDateInterpretation.absoluteTime,
+        matchDateTimeComponents: matchComponents,
+      );
+    } catch (_) {
+      if (scheduleMode != AndroidScheduleMode.inexactAllowWhileIdle) {
+        await flutterLocalNotificationsPlugin.zonedSchedule(
+          id,
+          title,
+          body,
+          scheduledTzTime,
+          notificationDetails,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+          uiLocalNotificationDateInterpretation:
+              UILocalNotificationDateInterpretation.absoluteTime,
+          matchDateTimeComponents: matchComponents,
+        );
+      } else {
+        rethrow;
+      }
+    }
   }
 
   DateTimeComponents? _getMatchDateTimeComponents(String frequency) {

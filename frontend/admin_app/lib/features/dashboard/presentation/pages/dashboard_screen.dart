@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../data/practitioner_repository.dart';
+import '../../../auth/data/providers/auth_controller.dart';
 import '../../../patient_search/presentation/pages/patient_search_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -95,14 +98,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
 // SCHEDULES TAB
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _SchedulesTab extends StatefulWidget {
+class _SchedulesTab extends ConsumerStatefulWidget {
   const _SchedulesTab();
 
   @override
-  State<_SchedulesTab> createState() => _SchedulesTabState();
+  ConsumerState<_SchedulesTab> createState() => _SchedulesTabState();
 }
 
-class _SchedulesTabState extends State<_SchedulesTab> {
+class _SchedulesTabState extends ConsumerState<_SchedulesTab> {
   int _selectedDay = 0; // 0 = today
 
   final List<Map<String, dynamic>> _week = [
@@ -115,56 +118,42 @@ class _SchedulesTabState extends State<_SchedulesTab> {
     {'label': 'Sun', 'day': '23'},
   ];
 
-  final List<Map<String, dynamic>> _appointments = [
-    {
-      'time': '08:30 AM',
-      'duration': '30 min',
-      'patient': 'Luke Maxwell',
-      'id': 'MED-882190',
-      'type': 'Follow-up',
+  Map<String, dynamic> _mapBackendAppointment(Map<String, dynamic> raw) {
+    final start = DateTime.tryParse(raw['start_time']?.toString() ?? '')?.toLocal();
+    final end = DateTime.tryParse(raw['end_time']?.toString() ?? '')?.toLocal();
+
+    String timeText = '09:00 AM';
+    if (start != null) {
+      final hour12 = start.hour % 12 == 0 ? 12 : start.hour % 12;
+      final minute = start.minute.toString().padLeft(2, '0');
+      final period = start.hour >= 12 ? 'PM' : 'AM';
+      timeText = '${hour12.toString().padLeft(2, '0')}:$minute $period';
+    }
+
+    final durationMins = (start != null && end != null)
+        ? end.difference(start).inMinutes.clamp(15, 240)
+        : 30;
+    final type = raw['appointment_type']?.toString() ?? 'Consultation';
+    final status = raw['status']?.toString() ?? 'booked';
+
+    return {
+      'time': timeText,
+      'duration': '$durationMins min',
+      'patient': (raw['reason']?.toString().isNotEmpty == true)
+          ? raw['reason'].toString()
+          : 'Patient Appointment',
+      'id': raw['patient_id']?.toString() ?? raw['id']?.toString() ?? '',
+      'type': '$type • $status',
       'color': const Color(0xFF059669),
       'bg': const Color(0xFFECFDF5),
-    },
-    {
-      'time': '10:00 AM',
-      'duration': '45 min',
-      'patient': 'Sarah Johnson',
-      'id': 'MED-882191',
-      'type': 'Consultation',
-      'color': const Color(0xFF3B82F6),
-      'bg': const Color(0xFFEFF6FF),
-    },
-    {
-      'time': '11:30 AM',
-      'duration': '20 min',
-      'patient': 'Michael Chen',
-      'id': 'MED-882192',
-      'type': 'Lab Review',
-      'color': const Color(0xFF8B5CF6),
-      'bg': const Color(0xFFF5F3FF),
-    },
-    {
-      'time': '02:00 PM',
-      'duration': '60 min',
-      'patient': 'Amara Okafor',
-      'id': 'MED-882194',
-      'type': 'New Patient',
-      'color': const Color(0xFFEF4444),
-      'bg': const Color(0xFFFEF2F2),
-    },
-    {
-      'time': '03:45 PM',
-      'duration': '30 min',
-      'patient': 'James Adeleke',
-      'id': 'MED-882195',
-      'type': 'Follow-up',
-      'color': const Color(0xFF059669),
-      'bg': const Color(0xFFECFDF5),
-    },
-  ];
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
+    final apptsAsync = ref.watch(practitionerAppointmentsProvider);
+    final liveCount = apptsAsync.asData?.value.length ?? 0;
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -192,7 +181,7 @@ class _SchedulesTabState extends State<_SchedulesTab> {
                       ),
                       SizedBox(height: 4.h),
                       Text(
-                        'Feb 2026 • ${_appointments.length} appointments',
+                        '$liveCount appointments',
                         style: TextStyle(
                           color: const Color(0xFF64748B),
                           fontSize: 13.sp,
@@ -201,14 +190,11 @@ class _SchedulesTabState extends State<_SchedulesTab> {
                       ),
                     ],
                   ),
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF059669),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.add, color: Colors.white, size: 22),
+                  IconButton(
+                    onPressed: () =>
+                        ref.invalidate(practitionerAppointmentsProvider),
+                    icon: const Icon(Icons.refresh, color: Color(0xFF059669)),
+                    tooltip: 'Refresh schedule',
                   ),
                 ],
               ),
@@ -281,7 +267,7 @@ class _SchedulesTabState extends State<_SchedulesTab> {
             Padding(
               padding: EdgeInsets.symmetric(horizontal: 24.w),
               child: Text(
-                'TODAY\'S APPOINTMENTS',
+                'PRACTITIONER APPOINTMENTS',
                 style: TextStyle(
                   color: const Color(0xFF94A3B8),
                   fontSize: 11.sp,
@@ -296,11 +282,54 @@ class _SchedulesTabState extends State<_SchedulesTab> {
 
             // Appointment list
             Expanded(
-              child: ListView.builder(
-                padding: EdgeInsets.symmetric(horizontal: 24.w),
-                itemCount: _appointments.length,
-                itemBuilder: (context, i) =>
-                    _buildAppointmentCard(_appointments[i]),
+              child: apptsAsync.when(
+                loading: () => const Center(
+                  child: CircularProgressIndicator(color: Color(0xFF059669)),
+                ),
+                error: (err, _) => Center(
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 24.w),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'Unable to load practitioner schedule.\nEnsure your practitioner role is active.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: const Color(0xFF64748B),
+                            fontSize: 13.sp,
+                          ),
+                        ),
+                        SizedBox(height: 12.h),
+                        TextButton(
+                          onPressed: () =>
+                              ref.invalidate(practitionerAppointmentsProvider),
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                data: (appointments) {
+                  if (appointments.isEmpty) {
+                    return Center(
+                      child: Text(
+                        'No scheduled appointments yet.',
+                        style: TextStyle(
+                          color: const Color(0xFF64748B),
+                          fontSize: 14.sp,
+                        ),
+                      ),
+                    );
+                  }
+                  return ListView.builder(
+                    padding: EdgeInsets.symmetric(horizontal: 24.w),
+                    itemCount: appointments.length,
+                    itemBuilder: (context, i) => _buildAppointmentCard(
+                      _mapBackendAppointment(appointments[i]),
+                    ),
+                  );
+                },
               ),
             ),
           ],
@@ -441,11 +470,18 @@ class _SchedulesTabState extends State<_SchedulesTab> {
 // SETTINGS TAB
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _SettingsTab extends StatelessWidget {
+class _SettingsTab extends ConsumerWidget {
   const _SettingsTab();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final practitionerAsync = ref.watch(practitionerProfileProvider);
+    final authUser = ref.watch(authControllerProvider).value;
+    final profile = practitionerAsync.asData?.value;
+    final displayName = profile?.displayName ?? authUser?.email ?? 'Clinician';
+    final subtitleText = profile?.primarySpecialty ??
+        (authUser?.role ?? 'Medical Practitioner');
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       body: SafeArea(
@@ -453,7 +489,7 @@ class _SettingsTab extends StatelessWidget {
           child: Column(
             children: [
               // Profile header
-              _buildProfileHeader(),
+              _buildProfileHeader(displayName, subtitleText),
 
               SizedBox(height: 24.h),
 
@@ -533,7 +569,8 @@ class _SettingsTab extends StatelessWidget {
                   width: double.infinity,
                   height: 52.h,
                   child: OutlinedButton.icon(
-                    onPressed: () {},
+                    onPressed: () =>
+                        ref.read(authControllerProvider.notifier).logout(),
                     icon: const Icon(
                       Icons.logout_rounded,
                       color: Color(0xFFEF4444),
@@ -566,7 +603,7 @@ class _SettingsTab extends StatelessWidget {
     );
   }
 
-  Widget _buildProfileHeader() {
+  Widget _buildProfileHeader(String displayName, String subtitleText) {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(24.w, 28.h, 24.w, 28.h),
@@ -595,7 +632,7 @@ class _SettingsTab extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Dr. Israel',
+                  displayName,
                   style: TextStyle(
                     color: const Color(0xFF0F172A),
                     fontSize: 20.sp,
@@ -605,7 +642,7 @@ class _SettingsTab extends StatelessWidget {
                 ),
                 SizedBox(height: 2.h),
                 Text(
-                  'Cardiologist • General Hospital',
+                  subtitleText,
                   style: TextStyle(
                     color: const Color(0xFF64748B),
                     fontSize: 13.sp,

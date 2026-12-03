@@ -8,6 +8,7 @@ part of 'patient_models.dart';
 
 _Patient _$PatientFromJson(Map<String, dynamic> json) => _Patient(
   id: json['id'] as String,
+  medicalId: json['medical_id'] as String?,
   firstName: json['first_name'] as String?,
   lastName: json['last_name'] as String?,
   middleName: json['middle_name'] as String?,
@@ -26,6 +27,7 @@ _Patient _$PatientFromJson(Map<String, dynamic> json) => _Patient(
 
 Map<String, dynamic> _$PatientToJson(_Patient instance) => <String, dynamic>{
   'id': instance.id,
+  'medical_id': instance.medicalId,
   'first_name': instance.firstName,
   'last_name': instance.lastName,
   'middle_name': instance.middleName,

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:medcore/core/navigation/app_navigator.dart';
 import 'package:medcore/core/theme/app_theme.dart';
 import 'package:medcore/core/theme/theme_provider.dart';
+import 'package:medcore/features/auth/presentation/providers/auth_provider.dart';
 import 'package:medcore/features/home/presentation/pages/home_screen.dart';
 import 'package:medcore/features/auth/presentation/pages/splash_screen.dart';
 import 'package:medcore/features/auth/presentation/pages/sign_up_screen.dart';
@@ -34,11 +36,26 @@ void main() async {
   Hive.registerAdapter(AllergyModelAdapter());
   Hive.registerAdapter(MedicalHistoryItemAdapter());
 
-  await Hive.openBox<ReminderModel>('reminders');
   await Hive.openBox<PrescriptionModel>('prescriptions');
   await Hive.openBox<AllergyModel>('local_allergies');
   await Hive.openBox<MedicalHistoryItem>('local_history');
   await Hive.openBox('settings');
+
+  // ── Hive migration guard ──────────────────────────────────────────────────
+  // ReminderModel schema changed from Color/IconData fields to String tagType.
+  // If the version key is absent, the box contains old binary data that the new
+  // adapter cannot read. Clear it once, then stamp the new version.
+  const kReminderSchemaVersion = 2;
+  final settingsBox = Hive.box('settings');
+  final storedVersion = settingsBox.get('reminderSchemaVersion', defaultValue: 1) as int;
+  if (storedVersion < kReminderSchemaVersion) {
+    // Delete stale box file so the new adapter starts fresh.
+    await Hive.deleteBoxFromDisk('reminders');
+    await settingsBox.put('reminderSchemaVersion', kReminderSchemaVersion);
+  }
+
+  await Hive.openBox<ReminderModel>('reminders');
+  await Hive.openBox<String>('profile_sync_queue');
 
   // Initialize Notifications
   final notificationService = NotificationService();
@@ -53,8 +70,11 @@ class MyApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeProvider);
+    // Keep authProvider active so 401 unauthorized callbacks can clear state and redirect.
+    ref.listen<AsyncValue<AuthState>>(authProvider, (_, __) {});
     
     return MaterialApp(
+      navigatorKey: appNavigatorKey,
       title: 'MedCore',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,

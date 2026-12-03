@@ -1,6 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/services/auth_service.dart';
+import '../../../../core/navigation/app_navigator.dart';
 import '../../../../core/services/api_service.dart';
+import '../../../../core/services/auth_service.dart';
+import '../../../allergies/presentation/providers/allergy_provider.dart';
+import '../../../history/presentation/providers/history_provider.dart';
+import '../../../home/presentation/providers/home_data_provider.dart';
+import '../../../profile/presentation/providers/consent_provider.dart';
+import '../../../profile/presentation/providers/menstrual_cycle_provider.dart';
+import '../../../profile/presentation/providers/profile_provider.dart';
 
 /// Represents the possible states for authentication.
 enum AuthStatus { unknown, authenticated, unauthenticated }
@@ -42,8 +49,36 @@ class AuthState {
 class AuthNotifier extends AsyncNotifier<AuthState> {
   AuthService get _auth => AuthService.instance;
 
+  void _invalidatePatientProviders() {
+    ref.invalidate(profileProvider);
+    ref.invalidate(userSummaryProvider);
+    ref.invalidate(vitalsProvider);
+    ref.invalidate(remindersProvider);
+    ref.invalidate(prescriptionsProvider);
+    ref.invalidate(recentActivityProvider);
+    ref.invalidate(historyProvider);
+    ref.invalidate(allergiesProvider);
+    ref.invalidate(menstrualCycleProvider);
+    ref.invalidate(consentsProvider);
+  }
+
+  Future<void> _handleUnauthorized() async {
+    _invalidatePatientProviders();
+    state = const AsyncValue.data(
+      AuthState(
+        status: AuthStatus.unauthenticated,
+        errorMessage: 'Session expired. Please log in again.',
+      ),
+    );
+    appNavigatorKey.currentState?.pushNamedAndRemoveUntil(
+      '/patient_login',
+      (route) => false,
+    );
+  }
+
   @override
   Future<AuthState> build() async {
+    _auth.onUnauthorized = _handleUnauthorized;
     // Check for a persisted session on startup
     final hasSession = await _auth.hasSession();
     if (hasSession) {
@@ -66,6 +101,7 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
       await _auth.login(email, password);
       final token = await _auth.getToken();
       final userId = await _auth.getUserId();
+      _invalidatePatientProviders();
       state = AsyncValue.data(
         AuthState(
           status: AuthStatus.authenticated,
@@ -102,9 +138,12 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
       final status = result['status'] as String;
 
       if (status == 'success') {
-        // Auto-login after signup if session was created
+        // Backend /auth/signup does not return an access_token, so establish
+        // the authenticated session via login before entering the app.
+        await _auth.login(email, password);
         final token = await _auth.getToken();
         final userId = await _auth.getUserId();
+        _invalidatePatientProviders();
         state = AsyncValue.data(
           AuthState(
             status: AuthStatus.authenticated,
@@ -141,8 +180,13 @@ class AuthNotifier extends AsyncNotifier<AuthState> {
 
   Future<void> logout() async {
     await _auth.clearSession();
+    _invalidatePatientProviders();
     state = const AsyncValue.data(
       AuthState(status: AuthStatus.unauthenticated),
+    );
+    appNavigatorKey.currentState?.pushNamedAndRemoveUntil(
+      '/patient_login',
+      (route) => false,
     );
   }
 }

@@ -97,4 +97,4 @@ final class PatientMedicalHistoryProvider
 }
 
 String _$patientMedicalHistoryHash() =>
-    r'17c0c9894ec4adf2c6835c5015a4f01c65a69b0a';
+    r'e2179e0e44343432009c42b9ec4c83dd0c117e10';

@@ -3,6 +3,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../models/auth_models.dart';
 import '../auth_repository.dart';
 import '../../../../../core/storage/secure_storage_service.dart';
+import '../../../dashboard/data/practitioner_repository.dart';
+import '../../../patient_search/presentation/providers/selected_patient_provider.dart';
 
 part 'auth_controller.g.dart';
 
@@ -52,10 +54,19 @@ class AuthController extends _$AuthController {
       final storage = ref.read(secureStorageServiceProvider);
 
       // 1. Register the user via POST /auth/signup
-      await repo.signup(SignupRequest(email: email, password: password));
+      final signupResult = await repo.signup(
+        SignupRequest(email: email, password: password),
+      );
+
+      if (signupResult.status == 'pending_verification') {
+        throw Exception(
+          signupResult.message ??
+              'Account created. Please verify your email before logging in.',
+        );
+      }
 
       // 2. Immediately log in with the same credentials to get a real token.
-      //    The signup endpoint only returns {id, email, role} — no token.
+      //    The signup endpoint returns {status, message, user_id} — no token.
       final token = await repo.login(LoginRequest(email: email, password: password));
 
       // 3. Persist the token for all future authenticated requests
@@ -73,6 +84,8 @@ class AuthController extends _$AuthController {
   Future<void> logout() async {
     state = const AsyncLoading();
     await ref.read(authRepositoryProvider).logout();
+    ref.read(selectedPatientProvider.notifier).clear();
+    ref.invalidate(practitionerProfileProvider);
     state = const AsyncData(null);
   }
 }

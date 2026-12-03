@@ -40,4 +40,9 @@ class ProfileNotifier extends AsyncNotifier<ProfileModel> {
       rethrow;
     }
   }
+
+  Future<void> syncPendingUpdates() async {
+    await _repository.syncPendingUpdates();
+    await refreshProfile();
+  }
 }

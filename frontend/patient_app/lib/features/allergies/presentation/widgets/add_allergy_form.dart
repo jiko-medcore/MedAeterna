@@ -3,17 +3,26 @@ import '../../data/models/allergy_model.dart';
 
 class AddAllergyForm extends StatefulWidget {
   final Function(String name, String reaction, AllergySeverity severity)? onSubmit;
+  final AllergyModel? initialAllergy;
 
-  const AddAllergyForm({super.key, this.onSubmit});
+  const AddAllergyForm({super.key, this.onSubmit, this.initialAllergy});
 
   @override
   State<AddAllergyForm> createState() => _AddAllergyFormState();
 }
 
 class _AddAllergyFormState extends State<AddAllergyForm> {
-  final _allergenNameController = TextEditingController();
-  final _reactionController = TextEditingController();
+  late final TextEditingController _allergenNameController;
+  late final TextEditingController _reactionController;
   AllergySeverity? _selectedSeverity;
+
+  @override
+  void initState() {
+    super.initState();
+    _allergenNameController = TextEditingController(text: widget.initialAllergy?.name ?? '');
+    _reactionController = TextEditingController(text: widget.initialAllergy?.symptoms ?? '');
+    _selectedSeverity = widget.initialAllergy?.severity;
+  }
 
   @override
   void dispose() {
@@ -223,9 +232,9 @@ class _AddAllergyFormState extends State<AddAllergyForm> {
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: const Text(
-                'Add Allergen',
-                style: TextStyle(
+              child: Text(
+                widget.initialAllergy != null ? 'Save Changes' : 'Add Allergen',
+                style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                 ),
@@ -264,11 +273,15 @@ class _SeverityButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onPressed,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
         height: 50,
         decoration: BoxDecoration(
           color: backgroundColor,
-          border: Border.all(color: borderColor, width: 1.5),
+          border: Border.all(
+            color: isSelected ? dotColor : borderColor, 
+            width: isSelected ? 2.0 : 1.5
+          ),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Stack(
@@ -281,10 +294,10 @@ class _SeverityButton extends StatelessWidget {
                 width: 12,
                 height: 12,
                 decoration: BoxDecoration(
-                  color: dotColor,
+                  color: isSelected ? dotColor : Colors.white,
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: Colors.white,
+                    color: isSelected ? Colors.white : dotColor,
                     width: 2,
                   ),
                 ),
@@ -297,7 +310,7 @@ class _SeverityButton extends StatelessWidget {
                 label,
                 style: TextStyle(
                   color: textColor,
-                  fontWeight: FontWeight.bold,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                   fontSize: 14,
                 ),
               ),

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/patient_models.dart';
 import '../providers/patient_controller.dart';
+import '../providers/selected_patient_provider.dart';
 
 class PatientSearchScreen extends ConsumerStatefulWidget {
   const PatientSearchScreen({super.key});
@@ -418,6 +419,7 @@ class _PatientSearchScreenState extends ConsumerState<PatientSearchScreen> {
       padding: EdgeInsets.only(bottom: 16.h),
       child: InkWell(
         onTap: () {
+          ref.read(selectedPatientProvider.notifier).select(patient);
           context.push('/patient_records');
         },
         borderRadius: BorderRadius.circular(20),
@@ -473,7 +475,7 @@ class _PatientSearchScreenState extends ConsumerState<PatientSearchScreen> {
                     ),
                     SizedBox(height: 4.h),
                     Text(
-                      'ID: ${patient.id} • ${patient.age}',
+                      'ID: ${patient.medicalId ?? patient.id} • ${patient.age}',
                       style: TextStyle(
                         color: const Color(0xFF64748B),
                         fontSize: 14.sp,

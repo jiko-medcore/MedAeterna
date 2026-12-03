@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Patient {
 
- String get id; String? get firstName; String? get lastName; String? get middleName; String? get dateOfBirth; String? get gender; String? get bloodGroup; String? get maritalStatus; String? get phone; String? get email; String? get address; String? get emergencyContactName; String? get emergencyContactPhone; String? get profileImageUrl; Map<String, dynamic>? get fhirMetadata;
+ String get id; String? get medicalId; String? get firstName; String? get lastName; String? get middleName; String? get dateOfBirth; String? get gender; String? get bloodGroup; String? get maritalStatus; String? get phone; String? get email; String? get address; String? get emergencyContactName; String? get emergencyContactPhone; String? get profileImageUrl; Map<String, dynamic>? get fhirMetadata;
 /// Create a copy of Patient
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,16 +28,16 @@ $PatientCopyWith<Patient> get copyWith => _$PatientCopyWithImpl<Patient>(this as
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Patient&&(identical(other.id, id) || other.id == id)&&(identical(other.firstName, firstName) || other.firstName == firstName)&&(identical(other.lastName, lastName) || other.lastName == lastName)&&(identical(other.middleName, middleName) || other.middleName == middleName)&&(identical(other.dateOfBirth, dateOfBirth) || other.dateOfBirth == dateOfBirth)&&(identical(other.gender, gender) || other.gender == gender)&&(identical(other.bloodGroup, bloodGroup) || other.bloodGroup == bloodGroup)&&(identical(other.maritalStatus, maritalStatus) || other.maritalStatus == maritalStatus)&&(identical(other.phone, phone) || other.phone == phone)&&(identical(other.email, email) || other.email == email)&&(identical(other.address, address) || other.address == address)&&(identical(other.emergencyContactName, emergencyContactName) || other.emergencyContactName == emergencyContactName)&&(identical(other.emergencyContactPhone, emergencyContactPhone) || other.emergencyContactPhone == emergencyContactPhone)&&(identical(other.profileImageUrl, profileImageUrl) || other.profileImageUrl == profileImageUrl)&&const DeepCollectionEquality().equals(other.fhirMetadata, fhirMetadata));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Patient&&(identical(other.id, id) || other.id == id)&&(identical(other.medicalId, medicalId) || other.medicalId == medicalId)&&(identical(other.firstName, firstName) || other.firstName == firstName)&&(identical(other.lastName, lastName) || other.lastName == lastName)&&(identical(other.middleName, middleName) || other.middleName == middleName)&&(identical(other.dateOfBirth, dateOfBirth) || other.dateOfBirth == dateOfBirth)&&(identical(other.gender, gender) || other.gender == gender)&&(identical(other.bloodGroup, bloodGroup) || other.bloodGroup == bloodGroup)&&(identical(other.maritalStatus, maritalStatus) || other.maritalStatus == maritalStatus)&&(identical(other.phone, phone) || other.phone == phone)&&(identical(other.email, email) || other.email == email)&&(identical(other.address, address) || other.address == address)&&(identical(other.emergencyContactName, emergencyContactName) || other.emergencyContactName == emergencyContactName)&&(identical(other.emergencyContactPhone, emergencyContactPhone) || other.emergencyContactPhone == emergencyContactPhone)&&(identical(other.profileImageUrl, profileImageUrl) || other.profileImageUrl == profileImageUrl)&&const DeepCollectionEquality().equals(other.fhirMetadata, fhirMetadata));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,firstName,lastName,middleName,dateOfBirth,gender,bloodGroup,maritalStatus,phone,email,address,emergencyContactName,emergencyContactPhone,profileImageUrl,const DeepCollectionEquality().hash(fhirMetadata));
+int get hashCode => Object.hash(runtimeType,id,medicalId,firstName,lastName,middleName,dateOfBirth,gender,bloodGroup,maritalStatus,phone,email,address,emergencyContactName,emergencyContactPhone,profileImageUrl,const DeepCollectionEquality().hash(fhirMetadata));
 
 @override
 String toString() {
-  return 'Patient(id: $id, firstName: $firstName, lastName: $lastName, middleName: $middleName, dateOfBirth: $dateOfBirth, gender: $gender, bloodGroup: $bloodGroup, maritalStatus: $maritalStatus, phone: $phone, email: $email, address: $address, emergencyContactName: $emergencyContactName, emergencyContactPhone: $emergencyContactPhone, profileImageUrl: $profileImageUrl, fhirMetadata: $fhirMetadata)';
+  return 'Patient(id: $id, medicalId: $medicalId, firstName: $firstName, lastName: $lastName, middleName: $middleName, dateOfBirth: $dateOfBirth, gender: $gender, bloodGroup: $bloodGroup, maritalStatus: $maritalStatus, phone: $phone, email: $email, address: $address, emergencyContactName: $emergencyContactName, emergencyContactPhone: $emergencyContactPhone, profileImageUrl: $profileImageUrl, fhirMetadata: $fhirMetadata)';
 }
 
 
@@ -48,7 +48,7 @@ abstract mixin class $PatientCopyWith<$Res>  {
   factory $PatientCopyWith(Patient value, $Res Function(Patient) _then) = _$PatientCopyWithImpl;
 @useResult
 $Res call({
- String id, String? firstName, String? lastName, String? middleName, String? dateOfBirth, String? gender, String? bloodGroup, String? maritalStatus, String? phone, String? email, String? address, String? emergencyContactName, String? emergencyContactPhone, String? profileImageUrl, Map<String, dynamic>? fhirMetadata
+ String id, String? medicalId, String? firstName, String? lastName, String? middleName, String? dateOfBirth, String? gender, String? bloodGroup, String? maritalStatus, String? phone, String? email, String? address, String? emergencyContactName, String? emergencyContactPhone, String? profileImageUrl, Map<String, dynamic>? fhirMetadata
 });
 
 
@@ -65,10 +65,11 @@ class _$PatientCopyWithImpl<$Res>
 
 /// Create a copy of Patient
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? firstName = freezed,Object? lastName = freezed,Object? middleName = freezed,Object? dateOfBirth = freezed,Object? gender = freezed,Object? bloodGroup = freezed,Object? maritalStatus = freezed,Object? phone = freezed,Object? email = freezed,Object? address = freezed,Object? emergencyContactName = freezed,Object? emergencyContactPhone = freezed,Object? profileImageUrl = freezed,Object? fhirMetadata = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? medicalId = freezed,Object? firstName = freezed,Object? lastName = freezed,Object? middleName = freezed,Object? dateOfBirth = freezed,Object? gender = freezed,Object? bloodGroup = freezed,Object? maritalStatus = freezed,Object? phone = freezed,Object? email = freezed,Object? address = freezed,Object? emergencyContactName = freezed,Object? emergencyContactPhone = freezed,Object? profileImageUrl = freezed,Object? fhirMetadata = freezed,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as String,firstName: freezed == firstName ? _self.firstName : firstName // ignore: cast_nullable_to_non_nullable
+as String,medicalId: freezed == medicalId ? _self.medicalId : medicalId // ignore: cast_nullable_to_non_nullable
+as String?,firstName: freezed == firstName ? _self.firstName : firstName // ignore: cast_nullable_to_non_nullable
 as String?,lastName: freezed == lastName ? _self.lastName : lastName // ignore: cast_nullable_to_non_nullable
 as String?,middleName: freezed == middleName ? _self.middleName : middleName // ignore: cast_nullable_to_non_nullable
 as String?,dateOfBirth: freezed == dateOfBirth ? _self.dateOfBirth : dateOfBirth // ignore: cast_nullable_to_non_nullable
@@ -167,10 +168,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String? firstName,  String? lastName,  String? middleName,  String? dateOfBirth,  String? gender,  String? bloodGroup,  String? maritalStatus,  String? phone,  String? email,  String? address,  String? emergencyContactName,  String? emergencyContactPhone,  String? profileImageUrl,  Map<String, dynamic>? fhirMetadata)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String? medicalId,  String? firstName,  String? lastName,  String? middleName,  String? dateOfBirth,  String? gender,  String? bloodGroup,  String? maritalStatus,  String? phone,  String? email,  String? address,  String? emergencyContactName,  String? emergencyContactPhone,  String? profileImageUrl,  Map<String, dynamic>? fhirMetadata)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Patient() when $default != null:
-return $default(_that.id,_that.firstName,_that.lastName,_that.middleName,_that.dateOfBirth,_that.gender,_that.bloodGroup,_that.maritalStatus,_that.phone,_that.email,_that.address,_that.emergencyContactName,_that.emergencyContactPhone,_that.profileImageUrl,_that.fhirMetadata);case _:
+return $default(_that.id,_that.medicalId,_that.firstName,_that.lastName,_that.middleName,_that.dateOfBirth,_that.gender,_that.bloodGroup,_that.maritalStatus,_that.phone,_that.email,_that.address,_that.emergencyContactName,_that.emergencyContactPhone,_that.profileImageUrl,_that.fhirMetadata);case _:
   return orElse();
 
 }
@@ -188,10 +189,10 @@ return $default(_that.id,_that.firstName,_that.lastName,_that.middleName,_that.d
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String? firstName,  String? lastName,  String? middleName,  String? dateOfBirth,  String? gender,  String? bloodGroup,  String? maritalStatus,  String? phone,  String? email,  String? address,  String? emergencyContactName,  String? emergencyContactPhone,  String? profileImageUrl,  Map<String, dynamic>? fhirMetadata)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String? medicalId,  String? firstName,  String? lastName,  String? middleName,  String? dateOfBirth,  String? gender,  String? bloodGroup,  String? maritalStatus,  String? phone,  String? email,  String? address,  String? emergencyContactName,  String? emergencyContactPhone,  String? profileImageUrl,  Map<String, dynamic>? fhirMetadata)  $default,) {final _that = this;
 switch (_that) {
 case _Patient():
-return $default(_that.id,_that.firstName,_that.lastName,_that.middleName,_that.dateOfBirth,_that.gender,_that.bloodGroup,_that.maritalStatus,_that.phone,_that.email,_that.address,_that.emergencyContactName,_that.emergencyContactPhone,_that.profileImageUrl,_that.fhirMetadata);case _:
+return $default(_that.id,_that.medicalId,_that.firstName,_that.lastName,_that.middleName,_that.dateOfBirth,_that.gender,_that.bloodGroup,_that.maritalStatus,_that.phone,_that.email,_that.address,_that.emergencyContactName,_that.emergencyContactPhone,_that.profileImageUrl,_that.fhirMetadata);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -208,10 +209,10 @@ return $default(_that.id,_that.firstName,_that.lastName,_that.middleName,_that.d
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String? firstName,  String? lastName,  String? middleName,  String? dateOfBirth,  String? gender,  String? bloodGroup,  String? maritalStatus,  String? phone,  String? email,  String? address,  String? emergencyContactName,  String? emergencyContactPhone,  String? profileImageUrl,  Map<String, dynamic>? fhirMetadata)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String? medicalId,  String? firstName,  String? lastName,  String? middleName,  String? dateOfBirth,  String? gender,  String? bloodGroup,  String? maritalStatus,  String? phone,  String? email,  String? address,  String? emergencyContactName,  String? emergencyContactPhone,  String? profileImageUrl,  Map<String, dynamic>? fhirMetadata)?  $default,) {final _that = this;
 switch (_that) {
 case _Patient() when $default != null:
-return $default(_that.id,_that.firstName,_that.lastName,_that.middleName,_that.dateOfBirth,_that.gender,_that.bloodGroup,_that.maritalStatus,_that.phone,_that.email,_that.address,_that.emergencyContactName,_that.emergencyContactPhone,_that.profileImageUrl,_that.fhirMetadata);case _:
+return $default(_that.id,_that.medicalId,_that.firstName,_that.lastName,_that.middleName,_that.dateOfBirth,_that.gender,_that.bloodGroup,_that.maritalStatus,_that.phone,_that.email,_that.address,_that.emergencyContactName,_that.emergencyContactPhone,_that.profileImageUrl,_that.fhirMetadata);case _:
   return null;
 
 }
@@ -223,10 +224,11 @@ return $default(_that.id,_that.firstName,_that.lastName,_that.middleName,_that.d
 
 @JsonSerializable(fieldRename: FieldRename.snake)
 class _Patient extends Patient {
-  const _Patient({required this.id, this.firstName, this.lastName, this.middleName, this.dateOfBirth, this.gender, this.bloodGroup, this.maritalStatus, this.phone, this.email, this.address, this.emergencyContactName, this.emergencyContactPhone, this.profileImageUrl, final  Map<String, dynamic>? fhirMetadata}): _fhirMetadata = fhirMetadata,super._();
+  const _Patient({required this.id, this.medicalId, this.firstName, this.lastName, this.middleName, this.dateOfBirth, this.gender, this.bloodGroup, this.maritalStatus, this.phone, this.email, this.address, this.emergencyContactName, this.emergencyContactPhone, this.profileImageUrl, final  Map<String, dynamic>? fhirMetadata}): _fhirMetadata = fhirMetadata,super._();
   factory _Patient.fromJson(Map<String, dynamic> json) => _$PatientFromJson(json);
 
 @override final  String id;
+@override final  String? medicalId;
 @override final  String? firstName;
 @override final  String? lastName;
 @override final  String? middleName;
@@ -263,16 +265,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Patient&&(identical(other.id, id) || other.id == id)&&(identical(other.firstName, firstName) || other.firstName == firstName)&&(identical(other.lastName, lastName) || other.lastName == lastName)&&(identical(other.middleName, middleName) || other.middleName == middleName)&&(identical(other.dateOfBirth, dateOfBirth) || other.dateOfBirth == dateOfBirth)&&(identical(other.gender, gender) || other.gender == gender)&&(identical(other.bloodGroup, bloodGroup) || other.bloodGroup == bloodGroup)&&(identical(other.maritalStatus, maritalStatus) || other.maritalStatus == maritalStatus)&&(identical(other.phone, phone) || other.phone == phone)&&(identical(other.email, email) || other.email == email)&&(identical(other.address, address) || other.address == address)&&(identical(other.emergencyContactName, emergencyContactName) || other.emergencyContactName == emergencyContactName)&&(identical(other.emergencyContactPhone, emergencyContactPhone) || other.emergencyContactPhone == emergencyContactPhone)&&(identical(other.profileImageUrl, profileImageUrl) || other.profileImageUrl == profileImageUrl)&&const DeepCollectionEquality().equals(other._fhirMetadata, _fhirMetadata));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Patient&&(identical(other.id, id) || other.id == id)&&(identical(other.medicalId, medicalId) || other.medicalId == medicalId)&&(identical(other.firstName, firstName) || other.firstName == firstName)&&(identical(other.lastName, lastName) || other.lastName == lastName)&&(identical(other.middleName, middleName) || other.middleName == middleName)&&(identical(other.dateOfBirth, dateOfBirth) || other.dateOfBirth == dateOfBirth)&&(identical(other.gender, gender) || other.gender == gender)&&(identical(other.bloodGroup, bloodGroup) || other.bloodGroup == bloodGroup)&&(identical(other.maritalStatus, maritalStatus) || other.maritalStatus == maritalStatus)&&(identical(other.phone, phone) || other.phone == phone)&&(identical(other.email, email) || other.email == email)&&(identical(other.address, address) || other.address == address)&&(identical(other.emergencyContactName, emergencyContactName) || other.emergencyContactName == emergencyContactName)&&(identical(other.emergencyContactPhone, emergencyContactPhone) || other.emergencyContactPhone == emergencyContactPhone)&&(identical(other.profileImageUrl, profileImageUrl) || other.profileImageUrl == profileImageUrl)&&const DeepCollectionEquality().equals(other._fhirMetadata, _fhirMetadata));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,firstName,lastName,middleName,dateOfBirth,gender,bloodGroup,maritalStatus,phone,email,address,emergencyContactName,emergencyContactPhone,profileImageUrl,const DeepCollectionEquality().hash(_fhirMetadata));
+int get hashCode => Object.hash(runtimeType,id,medicalId,firstName,lastName,middleName,dateOfBirth,gender,bloodGroup,maritalStatus,phone,email,address,emergencyContactName,emergencyContactPhone,profileImageUrl,const DeepCollectionEquality().hash(_fhirMetadata));
 
 @override
 String toString() {
-  return 'Patient(id: $id, firstName: $firstName, lastName: $lastName, middleName: $middleName, dateOfBirth: $dateOfBirth, gender: $gender, bloodGroup: $bloodGroup, maritalStatus: $maritalStatus, phone: $phone, email: $email, address: $address, emergencyContactName: $emergencyContactName, emergencyContactPhone: $emergencyContactPhone, profileImageUrl: $profileImageUrl, fhirMetadata: $fhirMetadata)';
+  return 'Patient(id: $id, medicalId: $medicalId, firstName: $firstName, lastName: $lastName, middleName: $middleName, dateOfBirth: $dateOfBirth, gender: $gender, bloodGroup: $bloodGroup, maritalStatus: $maritalStatus, phone: $phone, email: $email, address: $address, emergencyContactName: $emergencyContactName, emergencyContactPhone: $emergencyContactPhone, profileImageUrl: $profileImageUrl, fhirMetadata: $fhirMetadata)';
 }
 
 
@@ -283,7 +285,7 @@ abstract mixin class _$PatientCopyWith<$Res> implements $PatientCopyWith<$Res> {
   factory _$PatientCopyWith(_Patient value, $Res Function(_Patient) _then) = __$PatientCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String? firstName, String? lastName, String? middleName, String? dateOfBirth, String? gender, String? bloodGroup, String? maritalStatus, String? phone, String? email, String? address, String? emergencyContactName, String? emergencyContactPhone, String? profileImageUrl, Map<String, dynamic>? fhirMetadata
+ String id, String? medicalId, String? firstName, String? lastName, String? middleName, String? dateOfBirth, String? gender, String? bloodGroup, String? maritalStatus, String? phone, String? email, String? address, String? emergencyContactName, String? emergencyContactPhone, String? profileImageUrl, Map<String, dynamic>? fhirMetadata
 });
 
 
@@ -300,10 +302,11 @@ class __$PatientCopyWithImpl<$Res>
 
 /// Create a copy of Patient
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? firstName = freezed,Object? lastName = freezed,Object? middleName = freezed,Object? dateOfBirth = freezed,Object? gender = freezed,Object? bloodGroup = freezed,Object? maritalStatus = freezed,Object? phone = freezed,Object? email = freezed,Object? address = freezed,Object? emergencyContactName = freezed,Object? emergencyContactPhone = freezed,Object? profileImageUrl = freezed,Object? fhirMetadata = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? medicalId = freezed,Object? firstName = freezed,Object? lastName = freezed,Object? middleName = freezed,Object? dateOfBirth = freezed,Object? gender = freezed,Object? bloodGroup = freezed,Object? maritalStatus = freezed,Object? phone = freezed,Object? email = freezed,Object? address = freezed,Object? emergencyContactName = freezed,Object? emergencyContactPhone = freezed,Object? profileImageUrl = freezed,Object? fhirMetadata = freezed,}) {
   return _then(_Patient(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
-as String,firstName: freezed == firstName ? _self.firstName : firstName // ignore: cast_nullable_to_non_nullable
+as String,medicalId: freezed == medicalId ? _self.medicalId : medicalId // ignore: cast_nullable_to_non_nullable
+as String?,firstName: freezed == firstName ? _self.firstName : firstName // ignore: cast_nullable_to_non_nullable
 as String?,lastName: freezed == lastName ? _self.lastName : lastName // ignore: cast_nullable_to_non_nullable
 as String?,middleName: freezed == middleName ? _self.middleName : middleName // ignore: cast_nullable_to_non_nullable
 as String?,dateOfBirth: freezed == dateOfBirth ? _self.dateOfBirth : dateOfBirth // ignore: cast_nullable_to_non_nullable

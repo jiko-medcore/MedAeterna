@@ -46,7 +46,7 @@ abstract class _$HomeIndex extends $Notifier<int> {
   int build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<int, int>;
     final element =
         ref.element
@@ -56,7 +56,7 @@ abstract class _$HomeIndex extends $Notifier<int> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }
 
@@ -92,13 +92,13 @@ final class GenderNotifierProvider
   }
 }
 
-String _$genderNotifierHash() => r'226891f6d136a5ecfaafadf742820498705936ab';
+String _$genderNotifierHash() => r'22aa8201387616d326392ceb34b25611e382bcad';
 
 abstract class _$GenderNotifier extends $Notifier<bool> {
   bool build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref = this.ref as $Ref<bool, bool>;
     final element =
         ref.element
@@ -108,6 +108,6 @@ abstract class _$GenderNotifier extends $Notifier<bool> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }

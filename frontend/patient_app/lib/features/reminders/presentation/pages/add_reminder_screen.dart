@@ -24,7 +24,7 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
   TimeOfDay _selectedTime = const TimeOfDay(hour: 9, minute: 0);
   String _selectedFrequency = 'Once';
   final List<String> _customDays = [];
-  IconData _selectedIcon = Icons.medication_outlined; // Default icon
+  String _selectedTagType = 'medication'; // 'medication' | 'appointment' | 'lab' | 'general'
 
   @override
   void initState() {
@@ -50,7 +50,7 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
         _selectedFrequency = 'Once';
       }
 
-      _selectedIcon = widget.reminder!.icon;
+      _selectedTagType = widget.reminder!.tagType;
 
       // Parse time
       try {
@@ -97,8 +97,8 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
             // Reminder Type
             _buildLabel('Reminder Type'),
             ReminderTypeSelector(
-              initialIcon: _selectedIcon,
-              onIconChanged: (icon) => setState(() => _selectedIcon = icon),
+              initialTagType: _selectedTagType,
+              onTagTypeChanged: (t) => setState(() => _selectedTagType = t),
             ),
             const SizedBox(height: 16),
 
@@ -429,7 +429,7 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
                         ? _notesController.text
                         : "No notes";
                     widget.reminder!.tagText = _selectedFrequency;
-                    widget.reminder!.icon = _selectedIcon;
+                    widget.reminder!.tagType = _selectedTagType;
                     widget.reminder!.time = _selectedTime.format(context);
 
                     await widget.reminder!.save();
@@ -480,8 +480,7 @@ class _AddReminderScreenState extends ConsumerState<AddReminderScreen> {
                           ? _notesController.text
                           : "No notes",
                       tagText: _selectedFrequency,
-                      tagColor: Colors.blue, // Default
-                      icon: _selectedIcon,
+                      tagType: _selectedTagType,
                       time: _selectedTime.format(context),
                     );
 

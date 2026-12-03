@@ -178,9 +178,9 @@ class _PatientLoginScreenState extends ConsumerState<PatientLoginScreen> {
                     ),
                     const SizedBox(height: 32),
 
-                    // Email Field
+                    // Email / Medical ID Field
                     Text(
-                      'EMAIL ADDRESS',
+                      'EMAIL OR MEDICAL ID',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -191,7 +191,7 @@ class _PatientLoginScreenState extends ConsumerState<PatientLoginScreen> {
                     const SizedBox(height: 8),
                     TextField(
                       controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
+                      keyboardType: TextInputType.text,
                       autocorrect: false,
                       style: TextStyle(
                         fontSize: 15,
@@ -199,7 +199,7 @@ class _PatientLoginScreenState extends ConsumerState<PatientLoginScreen> {
                         fontWeight: FontWeight.w500,
                       ),
                       decoration: InputDecoration(
-                        hintText: 'you@example.com',
+                        hintText: 'you@example.com or MED-...',
                         hintStyle: TextStyle(
                           color: textGray.withOpacity(0.5),
                           fontSize: 15,

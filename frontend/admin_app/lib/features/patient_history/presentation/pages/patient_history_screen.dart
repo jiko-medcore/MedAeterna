@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
 import '../providers/patient_history_provider.dart';
+import '../../../patient_search/presentation/providers/selected_patient_provider.dart';
 import '../../../patient_records/presentation/pages/lab_test_details_screen.dart';
 import '../../../patient_records/presentation/pages/add_prescription_screen.dart';
 import '../../../patient_records/data/models/prescription_model.dart';
@@ -14,6 +15,10 @@ class PatientHistoryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final historyAsync = ref.watch(patientMedicalHistoryProvider);
+    final selectedPatient = ref.watch(selectedPatientProvider);
+    final patientHeaderText = selectedPatient != null
+        ? '${selectedPatient.fullName} • ID: ${selectedPatient.medicalId ?? selectedPatient.id}'
+        : 'Patient Timeline';
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -38,7 +43,7 @@ class PatientHistoryScreen extends ConsumerWidget {
             ),
             SizedBox(height: 2.h),
             Text(
-              'Luke Maxwell • ID: MED-882190',
+              patientHeaderText,
               style: TextStyle(
                 color: const Color(0xFF64748B),
                 fontSize: 12.sp,

@@ -14,36 +14,49 @@ import 'home_controller.dart';
 import '../../../profile/presentation/providers/menstrual_cycle_provider.dart';
 import '../../../profile/presentation/providers/profile_provider.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/services/api_service.dart';
 
 part 'home_data_provider.g.dart';
 
-// ── Live backend provider ─────────────────────────────────────────────────────
-
-/// Fetches the aggregated user summary from `GET /api/v1/user/summary`.
-/// This is the primary source of truth for the home screen when online.
-final userSummaryProvider = FutureProvider<UserSummaryModel>((ref) async {
-  return DashboardRepository().getUserSummary();
-});
+// ── Repositories ──────────────────────────────────────────────────────────────
 
 @riverpod
 HomeRepository homeRepository(Ref ref) {
   return HomeRepository();
 }
 
+/// Provides [DashboardRepository] with a properly injected [ApiService].
+final dashboardRepositoryProvider = Provider<DashboardRepository>((ref) {
+  return DashboardRepository(ref.read(apiServiceProvider));
+});
+
+// ── Live backend provider ─────────────────────────────────────────────────────
+
+/// Fetches the aggregated user summary from `GET /api/v1/user/summary`.
+/// This is the primary source of truth for the home screen when online.
+final userSummaryProvider = FutureProvider<UserSummaryModel>((ref) async {
+  return ref.read(dashboardRepositoryProvider).getUserSummary();
+});
+
+// ── Local/computed providers ──────────────────────────────────────────────────
+
 @riverpod
 Future<List<VitalModel>> vitals(Ref ref) async {
+  // Collect all watched values BEFORE the first await.
   final profileState = ref.watch(profileProvider);
   final fallbackIsFemale = ref.watch(genderProvider);
+  final repository = ref.read(homeRepositoryProvider);
+
   final isFemale = profileState.maybeWhen(
     data: (profile) => profile.gender?.toLowerCase() == 'female',
     orElse: () => fallbackIsFemale,
   );
-  final baseVitals = await ref
-      .watch(homeRepositoryProvider)
-      .getVitals(isFemale: isFemale);
+
+  final baseVitals = await repository.getVitals(isFemale: isFemale);
 
   if (isFemale) {
-    final cycle = await ref.watch(menstrualCycleProvider.future);
+    // Use ref.read after the await to avoid the post-dispose pitfall.
+    final cycle = await ref.read(menstrualCycleProvider.future);
     if (cycle != null) {
       final difference = DateTime.now().difference(cycle.lastPeriodDate).inDays;
       var currentDay = difference + 1;
@@ -128,7 +141,9 @@ Future<List<ActivityModel>> recentActivity(Ref ref) async {
       }).toList();
     },
     loading: () => [],
-    error: (_, __) => [],
+    // Re-throw so the provider's own error state is set and the UI can
+    // surface an appropriate message instead of silently showing empty.
+    error: (e, st) => Error.throwWithStackTrace(e, st),
   );
 }
 
@@ -137,8 +152,7 @@ Future<List<PrescriptionModel>> prescriptions(Ref ref) async {
   return ref.watch(homeRepositoryProvider).getPrescriptions();
 }
 
-final medicalHistoryProvider = FutureProvider<List<MedicalHistoryItem>>((
-  ref,
-) async {
+/// Redundant provider retained for future development per project requirements.
+final medicalHistoryProvider = FutureProvider<List<MedicalHistoryItem>>((ref) async {
   return ref.watch(homeRepositoryProvider).getMedicalHistory();
 });

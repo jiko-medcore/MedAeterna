@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../data/models/medical_history_model.dart';
 import '../../data/models/medical_record_model.dart';
+import '../providers/history_provider.dart';
 import '../../../upload/presentation/pages/new_upload_screen.dart';
 import '../../../home/presentation/providers/home_data_provider.dart';
 import 'add_prescription_screen.dart';
@@ -26,39 +29,25 @@ class _MedicalRecordsScreenState extends ConsumerState<MedicalRecordsScreen> {
     _selectedTab = widget.initialTab;
   }
 
-  // Mock Data based on User Snapshot
-  final pastRecords = [
-    MedicalRecordModel(
-      title: "Comprehensive Metabolic",
-      subtitle: "Quest Diagnostics",
-      date: "Aug 01",
-      status: "Needs Review",
-      type: "lab",
-    ),
-    MedicalRecordModel(
-      title: "Hemoglobin A1c",
-      subtitle: "Dr. Jeffery • First Lab",
-      date: "Jul 15",
-      status: "Normal",
-      type: "lab",
-      iconPath: 'assets/icons/lab_test.svg',
-    ),
-    MedicalRecordModel(
-      title: "Complete Blood Count",
-      subtitle: "General Hospital Lab",
-      date: "Jun 02",
-      status: "Normal",
-      type: "lab",
-      iconPath: 'assets/icons/blood.svg',
-    ),
-    MedicalRecordModel(
-      title: "TSH (Thyroid Panel)",
-      subtitle: "Quest Diagnostics",
-      date: "May 10",
-      status: "Normal",
-      type: "lab",
-    ),
-  ];
+  MedicalRecordModel _mapHistoryItemToRecord(MedicalHistoryItem item) {
+    final String? iconPath;
+    if (item.type == 'lab') {
+      iconPath = 'assets/icons/lab_test.svg';
+    } else if (item.type == 'vaccine') {
+      iconPath = 'assets/icons/blood.svg';
+    } else {
+      iconPath = null;
+    }
+
+    return MedicalRecordModel(
+      title: item.title,
+      subtitle: item.subtitle.isNotEmpty ? item.subtitle : item.description,
+      date: DateFormat('MMM dd').format(item.date),
+      status: item.type.toUpperCase(),
+      type: item.type,
+      iconPath: iconPath,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -154,27 +143,52 @@ class _MedicalRecordsScreenState extends ConsumerState<MedicalRecordsScreen> {
           const SizedBox(height: 32),
         ],
 
-        // Past Records
+        // Past Records (live backend / offline cache via historyProvider)
         const Text(
           "Past Records",
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 16),
-        ListView.separated(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: pastRecords.length,
-          separatorBuilder: (context, index) => const SizedBox(height: 16),
-          itemBuilder: (context, index) {
-            final record = pastRecords[index];
-            // Simple Client-side filtering
-            if (_selectedTab == "Lab Tests" && record.type != "lab")
-              return const SizedBox.shrink();
-            // Add other mock types if needed
+        ref.watch(historyProvider).when(
+              loading: () => const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: CircularProgressIndicator(),
+                ),
+              ),
+              error: (err, _) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text('Could not load records: $err'),
+              ),
+              data: (items) {
+                final filtered = items
+                    .where((item) => _selectedTab != "Lab Tests" || item.type == "lab")
+                    .map(_mapHistoryItemToRecord)
+                    .toList();
 
-            return _buildRecordItem(record);
-          },
-        ),
+                if (filtered.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: Center(
+                      child: Text(
+                        _selectedTab == "Lab Tests"
+                            ? "No lab test records found yet."
+                            : "No past medical records found yet.",
+                        style: TextStyle(color: Colors.grey[600]),
+                      ),
+                    ),
+                  );
+                }
+
+                return ListView.separated(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: filtered.length,
+                  separatorBuilder: (context, index) => const SizedBox(height: 16),
+                  itemBuilder: (context, index) => _buildRecordItem(filtered[index]),
+                );
+              },
+            ),
         const SizedBox(height: 80),
       ],
     );

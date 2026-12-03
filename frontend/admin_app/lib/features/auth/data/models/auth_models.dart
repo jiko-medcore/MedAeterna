@@ -27,10 +27,12 @@ abstract class SignupRequest with _$SignupRequest {
 
 @freezed
 abstract class SignupResponse with _$SignupResponse {
+  // ignore: invalid_annotation_target
+  @JsonSerializable(fieldRename: FieldRename.snake)
   const factory SignupResponse({
-    required String id,
-    required String email,
-    required String role,
+    required String status,
+    String? message,
+    String? userId,
   }) = _SignupResponse;
 
   factory SignupResponse.fromJson(Map<String, dynamic> json) =>
@@ -42,7 +44,7 @@ abstract class UserMe with _$UserMe {
   const factory UserMe({
     required String id,
     required String email,
-    required String role,
+    String? role,
   }) = _UserMe;
 
   factory UserMe.fromJson(Map<String, dynamic> json) => _$UserMeFromJson(json);

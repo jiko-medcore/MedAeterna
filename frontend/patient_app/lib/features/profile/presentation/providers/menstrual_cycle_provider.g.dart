@@ -87,7 +87,7 @@ abstract class _$MenstrualCycle extends $AsyncNotifier<MenstrualCycleModel?> {
   FutureOr<MenstrualCycleModel?> build();
   @$mustCallSuper
   @override
-  void runBuild() {
+  WhenComplete runBuild() {
     final ref =
         this.ref
             as $Ref<AsyncValue<MenstrualCycleModel?>, MenstrualCycleModel?>;
@@ -102,6 +102,6 @@ abstract class _$MenstrualCycle extends $AsyncNotifier<MenstrualCycleModel?> {
               Object?,
               Object?
             >;
-    element.handleCreate(ref, build);
+    return element.handleCreate(ref, build);
   }
 }
