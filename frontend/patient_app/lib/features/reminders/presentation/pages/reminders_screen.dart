@@ -5,6 +5,21 @@ import '../../../home/presentation/providers/home_data_provider.dart';
 import '../../../home/data/models/user_summary_model.dart';
 import 'add_reminder_screen.dart';
 
+/// Maps a tagType string to an [IconData] for display in this screen.
+IconData _iconForTagType(String tagType) {
+  switch (tagType) {
+    case 'appointment':
+      return Icons.calendar_today_outlined;
+    case 'lab':
+      return Icons.health_and_safety_outlined;
+    case 'general':
+      return Icons.note_alt_outlined;
+    case 'medication':
+    default:
+      return Icons.medication_outlined;
+  }
+}
+
 class RemindersScreen extends ConsumerStatefulWidget {
   const RemindersScreen({super.key});
 
@@ -326,7 +341,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
         margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: Colors.grey.withOpacity(0.1)),
           boxShadow: [
@@ -353,7 +368,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
                     ),
                   ),
                   child: Icon(
-                    reminder.icon,
+                    _iconForTagType(reminder.tagType),
                     color: reminder.isUrgent
                         ? AppColors.redAccent
                         : AppColors.primary,

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -10,6 +11,9 @@ import 'log_period_screen.dart';
 
 import '../providers/menstrual_cycle_provider.dart';
 import '../providers/profile_provider.dart';
+import '../../data/repositories/profile_repository.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
+import 'consents_screen.dart';
 import '../widgets/profile_setup_form.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/theme_provider.dart';
@@ -24,6 +28,106 @@ class ProfileScreen extends ConsumerStatefulWidget {
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _uploadingAvatar = false;
 
+  String _initials(String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return '?';
+    final parts = trimmed.split(RegExp(r'\s+'));
+    if (parts.length >= 2 && parts[0].isNotEmpty && parts[1].isNotEmpty) {
+      return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+    }
+    return (trimmed.length >= 2 ? trimmed.substring(0, 2) : trimmed).toUpperCase();
+  }
+
+  Future<void> _confirmLogout(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Log Out'),
+        content: const Text('Are you sure you want to log out of MedCore?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(foregroundColor: AppColors.redAccent),
+            child: const Text('Log Out'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await ref.read(authProvider.notifier).logout();
+    }
+  }
+
+  static const int _maxAvatarBytes = 2 * 1024 * 1024;
+  static const List<String> _allowedAvatarExtensions = ['.png', '.jpg', '.jpeg', '.webp'];
+
+  Future<void> _showMedicalIdQrDialog(BuildContext context, String patientId, String? cachedMedicalId) async {
+    final repo = ref.read(profileRepositoryProvider);
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => FutureBuilder<(String?, Uint8List)>(
+        future: () async {
+          String? medId = cachedMedicalId;
+          try {
+            medId = await repo.fetchMedicalId() ?? cachedMedicalId;
+          } catch (_) {}
+          final qrBytes = await repo.fetchPatientQrBytes(patientId);
+          return (medId, qrBytes);
+        }(),
+        builder: (context, snapshot) {
+          return AlertDialog(
+            title: const Text('Medical ID & QR Code'),
+            content: SizedBox(
+              width: 260,
+              child: snapshot.connectionState == ConnectionState.waiting
+                  ? const SizedBox(
+                      height: 180,
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  : snapshot.hasError
+                      ? Text(
+                          'Unable to load Medical QR right now.\n${snapshot.error}',
+                          textAlign: TextAlign.center,
+                        )
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.memory(
+                                snapshot.data!.$2,
+                                width: 200,
+                                height: 200,
+                                fit: BoxFit.contain,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'Medical ID: ${snapshot.data!.$1 ?? 'Pending'}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
+                            ),
+                          ],
+                        ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Close'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _pickAndUploadAvatar(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context); // capture before await
     final picker = ImagePicker();
@@ -33,12 +137,36 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
     if (picked == null) return;
 
+    final file = File(picked.path);
+    final lowerPath = file.path.toLowerCase();
+    final hasValidExt = _allowedAvatarExtensions.any(lowerPath.endsWith);
+    if (!hasValidExt) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Please select a PNG, JPEG, or WebP image.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    final fileSize = await file.length();
+    if (fileSize <= 0 || fileSize > _maxAvatarBytes) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Profile photo must be 2 MB or smaller.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
     setState(() => _uploadingAvatar = true);
     try {
       final api = ref.read(apiServiceProvider);
       await api.postMultipart(
         '/patients/profile/upload-avatar',
-        File(picked.path),
+        file,
         fieldName: 'file',
       );
       ref.invalidate(profileProvider);
@@ -77,13 +205,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         leading: widget.isTab
             ? null
             : IconButton(
-                icon: const Icon(Icons.arrow_back, color: Colors.black),
+                icon: Icon(Icons.arrow_back, color: Theme.of(context).iconTheme.color),
                 onPressed: () => Navigator.pop(context),
               ),
-        title: const Text(
-          'Patient Profile',
+        title: Text(
+          'Profile',
           style: TextStyle(
-            color: Colors.black,
+            color: Theme.of(context).textTheme.titleLarge?.color,
             fontWeight: FontWeight.bold,
             fontSize: 18,
           ),
@@ -105,9 +233,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         centerTitle: true,
                         backgroundColor: Theme.of(context).colorScheme.surface,
                         elevation: 0,
-                        foregroundColor: Colors.black,
+                        foregroundColor: Theme.of(context).textTheme.titleLarge?.color,
                       ),
-                      backgroundColor: AppColors.background,
+                      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
                       body: SingleChildScrollView(
                         child: ProfileSetupForm(profile: profile),
                       ),
@@ -133,15 +261,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, stack) => Center(child: Text("Error: $err")),
         data: (profile) {
-          final needsSetup = profile.firstName.isEmpty || 
-                             profile.lastName.isEmpty || 
-                             profile.bloodGroup == null || 
-                             profile.gender == null;
-
-          if (needsSetup) {
-            return ProfileSetupForm(profile: profile);
-          }
-
           final dob = profile.dateOfBirth != null 
               ? DateFormat('dd MMM, yyyy').format(profile.dateOfBirth!) 
               : 'Not set';
@@ -160,15 +279,40 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(color: AppColors.primary, width: 2),
-                          image: DecorationImage(
-                            image: NetworkImage(
-                              profile.profileImageUrl ??
-                              (isFemale
-                                  ? 'https://i.pravatar.cc/150?img=1'
-                                  : 'https://i.pravatar.cc/150?img=11'),
-                            ),
-                            fit: BoxFit.cover,
-                          ),
+                        ),
+                        child: ClipOval(
+                          child: profile.profileImageUrl != null &&
+                                  profile.profileImageUrl!.isNotEmpty
+                              ? Image.network(
+                                  profile.profileImageUrl!,
+                                  width: 120,
+                                  height: 120,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Container(
+                                    color: AppColors.primaryVariant,
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      _initials(profile.fullName),
+                                      style: const TextStyle(
+                                        fontSize: 32,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              : Container(
+                                  color: AppColors.primaryVariant,
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    _initials(profile.fullName),
+                                    style: const TextStyle(
+                                      fontSize: 32,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ),
                         ),
                       ),
                         Positioned(
@@ -211,8 +355,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  "ID: #${profile.id.split('-').first.toUpperCase()}",
-                  style: TextStyle(color: Colors.grey[600], fontSize: 14),
+                  profile.medicalId != null ? "Medical ID: ${profile.medicalId}" : "ID: #${profile.id.split('-').first.toUpperCase()}",
+                  style: TextStyle(color: Colors.grey[600], fontSize: 14, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 32),
 
@@ -374,17 +518,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _buildChip(
-                            "None recorded",
-                            AppColors.primaryVariant,
-                            AppColors.primary,
-                          ),
-                        ],
-                      ),
+                      profile.chronicConditions.isNotEmpty
+                          ? Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: profile.chronicConditions.map((condition) {
+                                return _buildChip(
+                                  condition,
+                                  AppColors.blueBackground,
+                                  AppColors.blueAccent,
+                                );
+                              }).toList(),
+                            )
+                          : Text("None recorded", style: TextStyle(color: Colors.grey[600])),
                     ],
                   ),
                 ),
@@ -415,7 +561,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             ),
                             child: Center(
                               child: Text(
-                                profile.emergencyContactName!.substring(0, 2).toUpperCase(),
+                                _initials(profile.emergencyContactName!),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                   color: Color(0xFF5E6066),
@@ -456,6 +602,83 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                         ],
                       )
                     : const Text("No emergency contact provided"),
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _showMedicalIdQrDialog(
+                      context,
+                      profile.id,
+                      profile.medicalId,
+                    ),
+                    icon: const Icon(Icons.qr_code_2, color: AppColors.primary),
+                    label: const Text(
+                      'Medical ID & QR Code',
+                      style: TextStyle(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: AppColors.primary),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const ConsentsScreen(),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.verified_user_outlined, color: AppColors.primary),
+                    label: const Text(
+                      'Manage Access Consents',
+                      style: TextStyle(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: AppColors.primary),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _confirmLogout(context),
+                    icon: const Icon(Icons.logout, color: AppColors.redAccent),
+                    label: const Text(
+                      'Log Out',
+                      style: TextStyle(
+                        color: AppColors.redAccent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: AppColors.redAccent),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 40),
               ],
@@ -507,10 +730,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
           Text(
             title, // "O+" etc
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
-              color: Color(0xFF1A1C1E),
+              color: Theme.of(context).textTheme.bodyLarge?.color,
             ),
           ),
         ],
@@ -534,10 +757,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         const SizedBox(height: 4),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.bold,
-            color: Color(0xFF1A1C1E),
+            color: Theme.of(context).textTheme.bodyLarge?.color,
           ),
         ),
       ],
@@ -551,10 +774,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         const SizedBox(width: 8),
         Text(
           title,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 18,
-            color: Color(0xFF1A1C1E),
+            color: Theme.of(context).textTheme.bodyLarge?.color,
           ),
         ),
       ],
@@ -608,7 +831,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   "Menstrual Cycle",
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: const Color(0xFF1A1C1E),
                   ),
                 ),
               ],
@@ -712,11 +934,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               child: Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.surface,
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
+                      color: Colors.black.withValues(alpha: 0.05),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),

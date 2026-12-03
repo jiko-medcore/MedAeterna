@@ -53,7 +53,6 @@ class PrescriptionCard extends StatelessWidget {
                         style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: const Color(0xFF1A1C1E),
                             ),
                       ),
                       Text(

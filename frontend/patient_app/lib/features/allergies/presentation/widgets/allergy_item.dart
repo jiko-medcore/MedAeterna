@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/models/allergy_model.dart';
+import '../providers/allergy_provider.dart';
+import '../pages/add_allergy_screen.dart';
 
-class AllergyItem extends StatelessWidget {
+class AllergyItem extends ConsumerWidget {
   final AllergyModel allergy;
 
   const AllergyItem({super.key, required this.allergy});
@@ -47,9 +50,42 @@ class AllergyItem extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Dismissible(
+      key: Key(allergy.id),
+      direction: DismissDirection.horizontal,
+      background: Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        decoration: BoxDecoration(
+          color: Colors.red,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        alignment: Alignment.centerLeft,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: const Icon(Icons.delete, color: Colors.white),
+      ),
+      secondaryBackground: Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        decoration: BoxDecoration(
+          color: Colors.red,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: const Icon(Icons.delete, color: Colors.white),
+      ),
+      onDismissed: (_) {
+        ref.read(allergyRepositoryProvider).deleteAllergy(allergy);
+        ref.invalidate(allergiesProvider);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${allergy.name} deleted'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      },
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -160,16 +196,30 @@ class AllergyItem extends StatelessWidget {
 
                     const SizedBox(width: 8),
                     // Edit Icon
-                    Icon(
-                      Icons.edit_outlined,
-                      size: 20,
-                      color: Colors.grey[400],
+                    GestureDetector(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => AddAllergyScreen(allergyToEdit: allergy),
+                          ),
+                        );
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(4.0),
+                        child: Icon(
+                          Icons.edit_outlined,
+                          size: 20,
+                          color: Colors.grey[400],
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
           ],
+        ),
         ),
       ),
     );

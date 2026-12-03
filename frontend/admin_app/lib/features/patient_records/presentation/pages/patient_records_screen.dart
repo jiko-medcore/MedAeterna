@@ -1,12 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
+import '../../../patient_history/data/models/medical_history_model.dart';
+import '../../../patient_history/presentation/providers/patient_history_provider.dart';
+import '../../../patient_search/data/models/patient_models.dart';
+import '../../../patient_search/presentation/providers/selected_patient_provider.dart';
 
-class PatientRecordsScreen extends StatelessWidget {
+class PatientRecordsScreen extends ConsumerWidget {
   const PatientRecordsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selectedPatient = ref.watch(selectedPatientProvider);
+    final summaryAsync = selectedPatient != null
+        ? ref.watch(patientSummaryProvider(selectedPatient.id))
+        : const AsyncData<Map<String, dynamic>>({});
+    final summary = summaryAsync.asData?.value ?? const <String, dynamic>{};
+    final timelineAsync = ref.watch(patientMedicalHistoryProvider);
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -63,19 +75,19 @@ class PatientRecordsScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SizedBox(height: 24.h),
-                  _buildPatientProfileHeader(context),
+                  _buildPatientProfileHeader(context, selectedPatient),
                   SizedBox(height: 24.h),
-                  _buildBloodAndGenotype(),
+                  _buildBloodAndGenotype(selectedPatient),
                   SizedBox(height: 24.h),
-                  _buildQuickVitals(),
+                  _buildQuickVitals(summary),
                   SizedBox(height: 24.h),
-                  _buildAllergiesAlerts(),
+                  _buildAllergiesAlerts(selectedPatient, summary),
                   SizedBox(height: 24.h),
-                  _buildClinicalSummary(),
+                  _buildClinicalSummary(summaryAsync, summary),
                   SizedBox(height: 32.h),
-                  _buildActivePrescriptions(),
+                  _buildActivePrescriptions(summary),
                   SizedBox(height: 32.h),
-                  _buildActivityTimeline(),
+                  _buildActivityTimeline(context, timelineAsync),
                 ],
               ),
             ),
@@ -124,7 +136,13 @@ class PatientRecordsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildPatientProfileHeader(BuildContext context) {
+  Widget _buildPatientProfileHeader(BuildContext context, Patient? patient) {
+    final name = patient?.fullName ?? 'No Patient Selected';
+    final age = patient?.age ?? 'N/A';
+    final gender = patient?.gender ?? 'Unknown';
+    final medId = patient?.medicalId ?? patient?.id ?? '—';
+    final photoUrl = patient?.profileImageUrl;
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -132,15 +150,27 @@ class PatientRecordsScreen extends StatelessWidget {
           width: 80,
           height: 80,
           decoration: BoxDecoration(
-            shape: BoxShape.rectangle,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: const Color(0xFFF1F5F9), width: 3),
-            image: const DecorationImage(
-              image: AssetImage(
-                'assets/images/doctor_avatar.png',
-              ), // Replace with patient photo later
-              fit: BoxFit.cover,
-            ),
+            color: const Color(0xFFECFDF5),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(13),
+            child: photoUrl != null && photoUrl.isNotEmpty
+                ? Image.network(
+                    photoUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const Icon(
+                      Icons.person,
+                      size: 36,
+                      color: Color(0xFF059669),
+                    ),
+                  )
+                : const Icon(
+                    Icons.person,
+                    size: 36,
+                    color: Color(0xFF059669),
+                  ),
           ),
         ),
         SizedBox(width: 16.w),
@@ -149,7 +179,7 @@ class PatientRecordsScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Luke Maxwell',
+                name,
                 style: TextStyle(
                   color: const Color(0xFF0F172A),
                   fontSize: 20.sp,
@@ -160,7 +190,7 @@ class PatientRecordsScreen extends StatelessWidget {
               ),
               SizedBox(height: 4.h),
               Text(
-                '34 Yrs • Male • ID: MED-882190',
+                '$age • $gender • ID: $medId',
                 style: TextStyle(
                   color: const Color(0xFF64748B),
                   fontSize: 13.sp,
@@ -202,7 +232,13 @@ class PatientRecordsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildBloodAndGenotype() {
+  Widget _buildBloodAndGenotype(Patient? patient) {
+    final bloodGroup = (patient?.bloodGroup != null &&
+            patient!.bloodGroup!.trim().isNotEmpty)
+        ? patient.bloodGroup!
+        : '—';
+    final genotype = patient?.fhirMetadata?['genotype']?.toString();
+
     return Row(
       children: [
         Expanded(
@@ -232,21 +268,11 @@ class PatientRecordsScreen extends StatelessWidget {
                   textBaseline: TextBaseline.alphabetic,
                   children: [
                     Text(
-                      'A+',
+                      bloodGroup,
                       style: TextStyle(
                         color: const Color(0xFF0F172A),
                         fontSize: 20.sp,
                         fontWeight: FontWeight.w700,
-                        fontFamily: 'Inter',
-                      ),
-                    ),
-                    SizedBox(width: 8.w),
-                    Text(
-                      'Rh Positive',
-                      style: TextStyle(
-                        color: const Color(0xFF10B981),
-                        fontSize: 10.sp,
-                        fontWeight: FontWeight.w600,
                         fontFamily: 'Inter',
                       ),
                     ),
@@ -280,7 +306,9 @@ class PatientRecordsScreen extends StatelessWidget {
                 ),
                 SizedBox(height: 8.h),
                 Text(
-                  'AA',
+                  (genotype != null && genotype.trim().isNotEmpty)
+                      ? genotype
+                      : '—',
                   style: TextStyle(
                     color: const Color(0xFF0F172A),
                     fontSize: 20.sp,
@@ -296,7 +324,14 @@ class PatientRecordsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildQuickVitals() {
+  Widget _buildQuickVitals(Map<String, dynamic> summary) {
+    final vitals = summary['vitals'] is Map
+        ? Map<String, dynamic>.from(summary['vitals'] as Map)
+        : const <String, dynamic>{};
+    final vitalName = vitals['name']?.toString() ?? 'Latest Vital';
+    final vitalValue = vitals['value']?.toString() ?? '—';
+    final vitalUnit = vitals['unit']?.toString() ?? '';
+
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 20.h),
       decoration: BoxDecoration(
@@ -322,23 +357,23 @@ class PatientRecordsScreen extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               _buildVitalItem(
-                'BP',
-                '120/80',
-                'Normal',
+                vitalName,
+                vitalUnit.isNotEmpty ? '$vitalValue $vitalUnit' : vitalValue,
+                vitals.isEmpty ? 'No reading' : 'Recorded',
                 const Color(0xFF10B981),
               ),
               _buildVerticalDivider(),
               _buildVitalItem(
-                'Heart Rate',
-                '72 bpm',
-                'Steady',
+                'Conditions',
+                '${(summary['conditions'] as List?)?.length ?? 0}',
+                'Tracked',
                 const Color(0xFF10B981),
               ),
               _buildVerticalDivider(),
               _buildVitalItem(
-                'Blood sugar level',
-                '98%',
-                'Optimal',
+                'Medications',
+                '${(summary['medications'] as List?)?.length ?? 0}',
+                'Active',
                 const Color(0xFF10B981),
               ),
             ],
@@ -394,7 +429,17 @@ class PatientRecordsScreen extends StatelessWidget {
     return Container(height: 40, width: 1, color: const Color(0xFFF1F5F9));
   }
 
-  Widget _buildAllergiesAlerts() {
+  Widget _buildAllergiesAlerts(Patient? patient, Map<String, dynamic> summary) {
+    final rawAllergies = patient?.fhirMetadata?['allergies'];
+    final allergies = rawAllergies is List
+        ? rawAllergies.map((e) => e.toString()).toList()
+        : const <String>[];
+    final conditions = (summary['conditions'] as List?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        const <String>[];
+    final chips = [...allergies, ...conditions];
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(20.w),
@@ -415,7 +460,7 @@ class PatientRecordsScreen extends StatelessWidget {
               ),
               SizedBox(width: 8.w),
               Text(
-                'ALLERGIES & ALERTS',
+                'CONDITIONS & ALERTS',
                 style: TextStyle(
                   color: const Color(0xFFEF4444),
                   fontSize: 11.sp,
@@ -427,15 +472,21 @@ class PatientRecordsScreen extends StatelessWidget {
             ],
           ),
           SizedBox(height: 16.h),
-          Wrap(
-            spacing: 8.w,
-            runSpacing: 8.h,
-            children: [
-              _buildAllergyChip('Penicillin'),
-              _buildAllergyChip('Latex'),
-              _buildAllergyChip('Peanuts'),
-            ],
-          ),
+          if (chips.isEmpty)
+            Text(
+              'No allergies or active conditions reported.',
+              style: TextStyle(
+                color: const Color(0xFF64748B),
+                fontSize: 13.sp,
+                fontFamily: 'Inter',
+              ),
+            )
+          else
+            Wrap(
+              spacing: 8.w,
+              runSpacing: 8.h,
+              children: chips.map(_buildAllergyChip).toList(),
+            ),
         ],
       ),
     );
@@ -460,7 +511,24 @@ class PatientRecordsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildClinicalSummary() {
+  Widget _buildClinicalSummary(
+    AsyncValue<Map<String, dynamic>> summaryAsync,
+    Map<String, dynamic> summary,
+  ) {
+    final conditions = (summary['conditions'] as List?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        const <String>[];
+    final lastUpdated = summary['last_updated']?.toString();
+
+    final summaryText = summaryAsync.isLoading
+        ? 'Loading clinical summary...'
+        : summaryAsync.hasError
+            ? 'Unable to load summary right now.'
+            : conditions.isNotEmpty
+                ? 'Active conditions: ${conditions.join(', ')}.${lastUpdated != null ? ' Last updated: $lastUpdated' : ''}'
+                : 'No clinical summary records recorded yet.';
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(20.w),
@@ -484,7 +552,7 @@ class PatientRecordsScreen extends StatelessWidget {
           ),
           SizedBox(height: 16.h),
           Text(
-            'Patient presented with recurring acute chest pain and mild dyspnea. Initial ECG shows non-specific ST-segment changes. Monitoring for potential cardiac event.',
+            summaryText,
             style: TextStyle(
               color: const Color(0xFF475569),
               fontSize: 14.sp,
@@ -498,7 +566,13 @@ class PatientRecordsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildActivePrescriptions() {
+  Widget _buildActivePrescriptions(Map<String, dynamic> summary) {
+    final meds = (summary['medications'] as List?)
+            ?.whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList() ??
+        const <Map<String, dynamic>>[];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -516,7 +590,7 @@ class PatientRecordsScreen extends StatelessWidget {
               ),
             ),
             Text(
-              '4 Total',
+              '${meds.length} Total',
               style: TextStyle(
                 color: const Color(0xFF10B981),
                 fontSize: 12.sp,
@@ -527,34 +601,37 @@ class PatientRecordsScreen extends StatelessWidget {
           ],
         ),
         SizedBox(height: 16.h),
-        SizedBox(
-          height: 160.h,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            children: [
-              _buildPrescriptionCard(
-                title: 'Amoxicillin',
-                dosage: '500mg • 2x Daily',
-                iconColor: const Color(0xFF10B981),
-                bgColor: const Color.fromRGBO(16, 185, 129, 0.1),
-                icon: Icons.medication,
-                progressColor: const Color(0xFF10B981),
-                progressText: '',
-              ),
-              SizedBox(width: 16.w),
-              _buildPrescriptionCard(
-                title: 'Lisinopril',
-                dosage: '10mg • 1x Daily',
-                iconColor: const Color(0xFF3B82F6),
-                bgColor: const Color.fromRGBO(59, 130, 246, 0.1),
-                icon: Icons.water_drop,
-                progressColor: const Color(0xFF3B82F6),
-                progressText: '',
-              ),
-            ],
+        if (meds.isEmpty)
+          Text(
+            'No active prescriptions recorded.',
+            style: TextStyle(
+              color: const Color(0xFF64748B),
+              fontSize: 13.sp,
+              fontFamily: 'Inter',
+            ),
+          )
+        else
+          SizedBox(
+            height: 160.h,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              itemCount: meds.length,
+              separatorBuilder: (_, __) => SizedBox(width: 16.w),
+              itemBuilder: (context, index) {
+                final med = meds[index];
+                return _buildPrescriptionCard(
+                  title: med['name']?.toString() ?? 'Medication',
+                  dosage: med['authored_on']?.toString() ?? 'Prescribed',
+                  iconColor: const Color(0xFF10B981),
+                  bgColor: const Color.fromRGBO(16, 185, 129, 0.1),
+                  icon: Icons.medication,
+                  progressColor: const Color(0xFF10B981),
+                  progressText: '',
+                );
+              },
+            ),
           ),
-        ),
       ],
     );
   }
@@ -640,7 +717,14 @@ class PatientRecordsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildActivityTimeline() {
+  Widget _buildActivityTimeline(
+    BuildContext context,
+    AsyncValue<List<MedicalHistoryItem>> timelineAsync,
+  ) {
+    final items = (timelineAsync.asData?.value ?? const <MedicalHistoryItem>[])
+        .take(3)
+        .toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -657,36 +741,46 @@ class PatientRecordsScreen extends StatelessWidget {
                 fontFamily: 'Inter',
               ),
             ),
-            Text(
-              'View all',
-              style: TextStyle(
-                color: const Color(0xFF10B981),
-                fontSize: 12.sp,
-                fontWeight: FontWeight.w600,
-                fontFamily: 'Inter',
+            GestureDetector(
+              onTap: () => context.push('/patient_history'),
+              child: Text(
+                'View all',
+                style: TextStyle(
+                  color: const Color(0xFF10B981),
+                  fontSize: 12.sp,
+                  fontWeight: FontWeight.w600,
+                  fontFamily: 'Inter',
+                ),
               ),
             ),
           ],
         ),
         SizedBox(height: 24.h),
-        _buildTimelineItem(
-          title: 'Vitals Checked',
-          subtitle: 'Registered by Nurse Mark • 15 mins ago',
-          isFirst: true,
-          isActive: true,
-        ),
-        _buildTimelineItem(
-          title: 'New Lab Results',
-          subtitle: 'Complete Blood Count • 2 hours ago',
-          isActive: true,
-          actionButton: 'Download PDF',
-        ),
-        _buildTimelineItem(
-          title: 'Medication Administered',
-          subtitle: 'Amoxicillin 500mg • 4 hours ago',
-          isLast: true,
-          isActive: false,
-        ),
+        if (timelineAsync.isLoading)
+          const Center(child: CircularProgressIndicator())
+        else if (items.isEmpty)
+          Text(
+            'No timeline events recorded yet.',
+            style: TextStyle(
+              color: const Color(0xFF64748B),
+              fontSize: 13.sp,
+              fontFamily: 'Inter',
+            ),
+          )
+        else
+          ...List.generate(items.length, (i) {
+            final item = items[i];
+            return _buildTimelineItem(
+              title: item.title,
+              subtitle: item.description.isNotEmpty
+                  ? item.description
+                  : item.subtitle,
+              isFirst: i == 0,
+              isLast: i == items.length - 1,
+              isActive: i < 2,
+              actionButton: item.actionText,
+            );
+          }),
       ],
     );
   }

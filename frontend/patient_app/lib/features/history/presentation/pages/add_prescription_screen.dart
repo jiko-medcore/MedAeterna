@@ -101,22 +101,27 @@ class _AddPrescriptionScreenState extends ConsumerState<AddPrescriptionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final surfaceColor = theme.colorScheme.surface;
+    final onSurfaceColor = theme.colorScheme.onSurface;
+    final borderColor = theme.dividerColor.withValues(alpha: 0.3);
+
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           "Add Prescriptions",
           style: TextStyle(
-            color: Colors.black,
+            color: onSurfaceColor,
             fontWeight: FontWeight.bold,
             fontSize: 18,
           ),
         ),
-        backgroundColor: Colors.white,
+        backgroundColor: surfaceColor,
         elevation: 0,
         centerTitle: true,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
+          icon: Icon(Icons.arrow_back, color: onSurfaceColor),
           onPressed: () => Navigator.pop(context),
         ),
         actions: const [],
@@ -170,9 +175,9 @@ class _AddPrescriptionScreenState extends ConsumerState<AddPrescriptionScreen> {
                           height: 48, // Standard input height
                           padding: const EdgeInsets.symmetric(horizontal: 12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFAFAFA),
+                            color: surfaceColor,
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.grey[200]!),
+                            border: Border.all(color: borderColor),
                           ),
                           alignment: Alignment.centerLeft,
                           child: DropdownButtonHideUnderline(
@@ -313,9 +318,11 @@ class _AddPrescriptionScreenState extends ConsumerState<AddPrescriptionScreen> {
                           vertical: 8,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFAFAFA),
+                          color: Theme.of(context).colorScheme.surface,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.grey[300]!),
+                          border: Border.all(
+                            color: Theme.of(context).dividerColor.withValues(alpha: 0.3),
+                          ),
                         ),
                         child: Row(
                           children: [
@@ -384,8 +391,7 @@ class _AddPrescriptionScreenState extends ConsumerState<AddPrescriptionScreen> {
                             subtitle: _dosageController.text,
                             time: reminderTime,
                             tagText: _selectedFrequency,
-                            tagColor: AppColors.primary,
-                            icon: Icons.medication,
+                            tagType: 'medication',
                           );
 
                           await ref
@@ -484,25 +490,26 @@ class _AddPrescriptionScreenState extends ConsumerState<AddPrescriptionScreen> {
     required String hint,
     int maxLines = 1,
   }) {
+    final borderColor = Theme.of(context).dividerColor.withValues(alpha: 0.3);
     return TextFormField(
       controller: controller,
       maxLines: maxLines,
       decoration: InputDecoration(
         hintText: hint,
-        hintStyle: TextStyle(color: Colors.grey[400]),
+        hintStyle: TextStyle(color: Colors.grey[500]),
         filled: true,
-        fillColor: const Color(0xFFFAFAFA),
+        fillColor: Theme.of(context).colorScheme.surface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 12,
           vertical: 12,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey[200]!),
+          borderSide: BorderSide(color: borderColor),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey[200]!),
+          borderSide: BorderSide(color: borderColor),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -523,6 +530,7 @@ class _AddPrescriptionScreenState extends ConsumerState<AddPrescriptionScreen> {
     DateTime? date,
     required VoidCallback onTap,
   }) {
+    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -540,9 +548,11 @@ class _AddPrescriptionScreenState extends ConsumerState<AddPrescriptionScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: const Color(0xFFFAFAFA),
+              color: theme.colorScheme.surface,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.grey[200]!),
+              border: Border.all(
+                color: theme.dividerColor.withValues(alpha: 0.3),
+              ),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -552,7 +562,9 @@ class _AddPrescriptionScreenState extends ConsumerState<AddPrescriptionScreen> {
                       ? "${date.month.toString().padLeft(2, '0')}/${date.day.toString().padLeft(2, '0')}/${date.year}"
                       : "MM/DD/YYYY",
                   style: TextStyle(
-                    color: date != null ? Colors.black : Colors.grey[400],
+                    color: date != null
+                        ? theme.colorScheme.onSurface
+                        : Colors.grey[500],
                     fontWeight: FontWeight.w500,
                   ),
                 ),

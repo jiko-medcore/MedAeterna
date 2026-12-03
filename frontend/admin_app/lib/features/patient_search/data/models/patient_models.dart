@@ -11,6 +11,7 @@ abstract class Patient with _$Patient {
   @JsonSerializable(fieldRename: FieldRename.snake)
   const factory Patient({
     required String id,
+    String? medicalId,
     String? firstName,
     String? lastName,
     String? middleName,

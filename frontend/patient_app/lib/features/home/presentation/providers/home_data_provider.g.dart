@@ -87,7 +87,7 @@ final class VitalsProvider
   }
 }
 
-String _$vitalsHash() => r'5ed1c9660001f70152da6df21dcda2fb10e351d4';
+String _$vitalsHash() => r'612ee86178e97e9d9f6d36bb2d2e0ad05904bfc0';
 
 @ProviderFor(reminders)
 final remindersProvider = RemindersProvider._();
@@ -177,7 +177,7 @@ final class RecentActivityProvider
   }
 }
 
-String _$recentActivityHash() => r'6282a2b2f9737d08e79f05a024f0aa6051a692cf';
+String _$recentActivityHash() => r'0ac9c4beccb56fd436ae9b138d5e9eb6f7e4c361';
 
 @ProviderFor(prescriptions)
 final prescriptionsProvider = PrescriptionsProvider._();

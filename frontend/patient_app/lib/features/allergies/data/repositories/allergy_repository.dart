@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../home/presentation/providers/home_data_provider.dart';
 import '../../../profile/data/repositories/profile_repository.dart';
+import '../../../profile/presentation/providers/profile_provider.dart';
 import '../models/allergy_model.dart';
 
 class AllergyRepository {
@@ -13,10 +13,10 @@ class AllergyRepository {
   Future<List<AllergyModel>> getAllergies() async {
     List<String> backendAllergyNames = [];
 
-    // 1. Attempt to fetch backend allergies from the live summary provider
+    // 1. Attempt to fetch backend allergies from the optimistic profile cache
     try {
-      final summary = await _ref.read(userSummaryProvider.future);
-      backendAllergyNames = summary.vitals.allergies;
+      final profile = await _ref.read(profileProvider.future);
+      backendAllergyNames = profile.allergies;
     } catch (_) {
       // Fallback: offline or not loaded yet.
     }
@@ -67,8 +67,37 @@ class AllergyRepository {
         ..['allergies'] = allergyNames;
 
       await profileRepo.updateProfile({'fhir_metadata': updatedFhir});
+      _ref.invalidate(profileProvider);
     } catch (_) {
       // Backend sync is best-effort; local save already succeeded
+    }
+  }
+
+  /// Deletes the allergy locally AND syncs the removal to the backend
+  Future<void> deleteAllergy(AllergyModel allergy) async {
+    // 1. Remove from local Hive if present
+    final box = Hive.box<AllergyModel>('local_allergies');
+    if (box.containsKey(allergy.id)) {
+      await box.delete(allergy.id);
+    }
+
+    // 2. Sync to backend by providing the updated list
+    try {
+      final allAllergies = await getAllergies();
+      // Ensure the deleted allergy is removed from the merged list
+      allAllergies.removeWhere((a) => a.id == allergy.id || a.name.toLowerCase() == allergy.name.toLowerCase());
+      
+      final allergyNames = allAllergies.map((a) => a.name).toList();
+
+      final profileRepo = _ref.read(profileRepositoryProvider);
+      final currentProfile = await profileRepo.fetchProfile();
+      final updatedFhir = Map<String, dynamic>.from(currentProfile.fhirMetadata)
+        ..['allergies'] = allergyNames;
+
+      await profileRepo.updateProfile({'fhir_metadata': updatedFhir});
+      _ref.invalidate(profileProvider);
+    } catch (_) {
+      // Backend sync is best-effort
     }
   }
 

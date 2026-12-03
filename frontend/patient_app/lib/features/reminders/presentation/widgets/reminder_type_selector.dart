@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
 class ReminderTypeSelector extends StatefulWidget {
-  final IconData? initialIcon;
-  final Function(IconData) onIconChanged;
+  final String? initialTagType;
+  final Function(String) onTagTypeChanged;
 
   const ReminderTypeSelector({
     super.key,
-    this.initialIcon,
-    required this.onIconChanged,
+    this.initialTagType,
+    required this.onTagTypeChanged,
   });
 
   @override
@@ -18,18 +18,18 @@ class _ReminderTypeSelectorState extends State<ReminderTypeSelector> {
   late int _selectedIndex;
 
   final List<Map<String, dynamic>> _types = [
-    {'label': 'Meds', 'icon': Icons.medication_outlined},
-    {'label': 'Check Ups', 'icon': Icons.calendar_today_outlined},
-    {'label': 'Test', 'icon': Icons.health_and_safety_outlined},
-    {'label': 'Other', 'icon': Icons.note_alt_outlined},
+    {'label': 'Meds', 'icon': Icons.medication_outlined, 'tagType': 'medication'},
+    {'label': 'Check Ups', 'icon': Icons.calendar_today_outlined, 'tagType': 'appointment'},
+    {'label': 'Test', 'icon': Icons.health_and_safety_outlined, 'tagType': 'lab'},
+    {'label': 'Other', 'icon': Icons.note_alt_outlined, 'tagType': 'general'},
   ];
 
   @override
   void initState() {
     super.initState();
     _selectedIndex = 0;
-    if (widget.initialIcon != null) {
-      final index = _types.indexWhere((t) => t['icon'] == widget.initialIcon);
+    if (widget.initialTagType != null) {
+      final index = _types.indexWhere((t) => t['tagType'] == widget.initialTagType);
       if (index != -1) {
         _selectedIndex = index;
       }
@@ -45,7 +45,7 @@ class _ReminderTypeSelectorState extends State<ReminderTypeSelector> {
           child: GestureDetector(
             onTap: () {
               setState(() => _selectedIndex = index);
-              widget.onIconChanged(_types[index]['icon'] as IconData);
+              widget.onTagTypeChanged(_types[index]['tagType'] as String);
             },
             child: Container(
               margin: EdgeInsets.only(

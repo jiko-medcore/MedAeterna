@@ -5,6 +5,11 @@ import 'auth_interceptor.dart';
 part 'api_client.g.dart';
 
 class ApiClient {
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://medcore-0qgd.onrender.com',
+  );
+
   final Dio _dio;
 
   ApiClient(this._dio);
@@ -21,7 +26,7 @@ ApiClient apiClient(Ref ref) {
 
   final dio = Dio(
     BaseOptions(
-      baseUrl: 'https://medcore-0qgd.onrender.com',
+      baseUrl: ApiClient.baseUrl,
       connectTimeout: const Duration(seconds: 60),
       receiveTimeout: const Duration(seconds: 60),
       headers: {

@@ -5,6 +5,8 @@ import '../../../../core/theme/app_colors.dart';
 import '../../data/models/profile_model.dart';
 import '../providers/profile_provider.dart';
 import '../../../home/presentation/providers/home_data_provider.dart';
+import '../../../home/presentation/providers/home_controller.dart';
+import '../../../../features/allergies/presentation/pages/allergies_screen.dart';
 
 class ProfileSetupForm extends ConsumerStatefulWidget {
   final ProfileModel profile;
@@ -18,48 +20,72 @@ class _ProfileSetupFormState extends ConsumerState<ProfileSetupForm> {
   final _formKey = GlobalKey<FormState>();
   
   late final TextEditingController _firstNameController;
+  late final TextEditingController _middleNameController;
   late final TextEditingController _lastNameController;
+  late final TextEditingController _phoneController;
+  late final TextEditingController _emailController;
+  late final TextEditingController _addressController;
+  late final TextEditingController _emergencyContactNameController;
+  late final TextEditingController _emergencyContactPhoneController;
   late final TextEditingController _heightController;
   late final TextEditingController _weightController;
-  late final TextEditingController _allergyInputController;
+  late final TextEditingController _conditionInputController;
   
   DateTime? _selectedDate;
   String? _selectedGender;
   String? _selectedBloodGroup;
   String? _selectedGenotype;
+  String? _selectedMaritalStatus;
   
-  final List<String> _allergies = [];
+  final List<String> _conditions = [];
   bool _isSubmitting = false;
 
   @override
   void initState() {
     super.initState();
     _firstNameController = TextEditingController(text: widget.profile.firstName);
+    _middleNameController = TextEditingController(text: widget.profile.middleName);
     _lastNameController = TextEditingController(text: widget.profile.lastName);
+    _phoneController = TextEditingController(text: widget.profile.phone);
+    _emailController = TextEditingController(text: widget.profile.email);
+    _addressController = TextEditingController(text: widget.profile.address);
+    _emergencyContactNameController = TextEditingController(text: widget.profile.emergencyContactName);
+    _emergencyContactPhoneController = TextEditingController(text: widget.profile.emergencyContactPhone);
     _heightController = TextEditingController(
       text: widget.profile.height != null ? widget.profile.height!.toStringAsFixed(0) : '',
     );
     _weightController = TextEditingController(
       text: widget.profile.weight != null ? widget.profile.weight!.toStringAsFixed(0) : '',
     );
-    _allergyInputController = TextEditingController();
+    _conditionInputController = TextEditingController();
     
     _selectedDate = widget.profile.dateOfBirth;
     _selectedGender = widget.profile.gender;
+    if (_selectedGender == null) {
+      final isFemale = ref.read(genderProvider);
+      _selectedGender = isFemale ? 'female' : 'male';
+    }
     _selectedBloodGroup = widget.profile.bloodGroup;
+    _selectedMaritalStatus = widget.profile.maritalStatus;
     
     // Prefill genotype and allergies if already present in fhir_metadata
     _selectedGenotype = widget.profile.genotype;
-    _allergies.addAll(widget.profile.allergies);
+    _conditions.addAll(widget.profile.chronicConditions);
   }
 
   @override
   void dispose() {
     _firstNameController.dispose();
+    _middleNameController.dispose();
     _lastNameController.dispose();
+    _phoneController.dispose();
+    _emailController.dispose();
+    _addressController.dispose();
+    _emergencyContactNameController.dispose();
+    _emergencyContactPhoneController.dispose();
     _heightController.dispose();
     _weightController.dispose();
-    _allergyInputController.dispose();
+    _conditionInputController.dispose();
     super.dispose();
   }
 
@@ -89,19 +115,19 @@ class _ProfileSetupFormState extends ConsumerState<ProfileSetupForm> {
     }
   }
 
-  void _addAllergy() {
-    final allergy = _allergyInputController.text.trim();
-    if (allergy.isNotEmpty && !_allergies.contains(allergy)) {
+  void _addCondition() {
+    final condition = _conditionInputController.text.trim();
+    if (condition.isNotEmpty && !_conditions.contains(condition)) {
       setState(() {
-        _allergies.add(allergy);
-        _allergyInputController.clear();
+        _conditions.add(condition);
+        _conditionInputController.clear();
       });
     }
   }
 
-  void _removeAllergy(String allergy) {
+  void _removeCondition(String condition) {
     setState(() {
-      _allergies.remove(allergy);
+      _conditions.remove(condition);
     });
   }
 
@@ -131,6 +157,12 @@ class _ProfileSetupFormState extends ConsumerState<ProfileSetupForm> {
       );
       return;
     }
+    if (_selectedMaritalStatus == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select your Marital Status')),
+      );
+      return;
+    }
 
     setState(() {
       _isSubmitting = true;
@@ -142,16 +174,24 @@ class _ProfileSetupFormState extends ConsumerState<ProfileSetupForm> {
 
       final payload = {
         'first_name': _firstNameController.text.trim(),
+        'middle_name': _middleNameController.text.trim().isEmpty ? null : _middleNameController.text.trim(),
         'last_name': _lastNameController.text.trim(),
         'gender': _selectedGender,
         'blood_group': _selectedBloodGroup,
         'date_of_birth': _selectedDate!.toIso8601String().split('T').first,
+        'marital_status': _selectedMaritalStatus,
+        'phone': _phoneController.text.trim(),
+        'email': _emailController.text.trim(),
+        'address': _addressController.text.trim(),
+        'emergency_contact_name': _emergencyContactNameController.text.trim(),
+        'emergency_contact_phone': _emergencyContactPhoneController.text.trim(),
         'fhir_metadata': {
           'resourceType': 'Patient',
           'height': height,
           'weight': weight,
           'genotype': _selectedGenotype,
-          'allergies': _allergies,
+          'allergies': widget.profile.allergies,
+          'chronic_conditions': _conditions,
         }
       };
 
@@ -170,6 +210,7 @@ class _ProfileSetupFormState extends ConsumerState<ProfileSetupForm> {
             backgroundColor: AppColors.primary,
           ),
         );
+        Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {
@@ -231,6 +272,13 @@ class _ProfileSetupFormState extends ConsumerState<ProfileSetupForm> {
             const SizedBox(height: 16),
             
             _buildTextField(
+              controller: _middleNameController,
+              label: "Middle Name (Optional)",
+              hintText: "e.g., O",
+            ),
+            const SizedBox(height: 16),
+            
+            _buildTextField(
               controller: _lastNameController,
               label: "Last Name",
               hintText: "e.g., Oladele",
@@ -250,9 +298,11 @@ class _ProfileSetupFormState extends ConsumerState<ProfileSetupForm> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFAFAFA),
+                  color: Theme.of(context).colorScheme.surface,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey[200]!),
+                  border: Border.all(
+                    color: Theme.of(context).dividerColor.withValues(alpha: 0.3),
+                  ),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -263,7 +313,9 @@ class _ProfileSetupFormState extends ConsumerState<ProfileSetupForm> {
                           : DateFormat('dd MMM, yyyy').format(_selectedDate!),
                       style: TextStyle(
                         fontSize: 16,
-                        color: _selectedDate == null ? Colors.grey[400] : AppColors.textPrimary,
+                        color: _selectedDate == null
+                            ? Colors.grey[500]
+                            : Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     const Icon(Icons.calendar_today, color: AppColors.primary, size: 20),
@@ -282,6 +334,77 @@ class _ProfileSetupFormState extends ConsumerState<ProfileSetupForm> {
                 DropdownMenuItem(value: "male", child: Text("Male")),
               ],
               onChanged: (val) => setState(() => _selectedGender = val),
+            ),
+            const SizedBox(height: 16),
+
+            // Marital Status Field
+            _buildDropdownField<String>(
+              label: "Marital Status",
+              value: _selectedMaritalStatus,
+              items: const [
+                DropdownMenuItem(value: "single", child: Text("Single")),
+                DropdownMenuItem(value: "married", child: Text("Married")),
+                DropdownMenuItem(value: "divorced", child: Text("Divorced")),
+                DropdownMenuItem(value: "widowed", child: Text("Widowed")),
+                DropdownMenuItem(value: "other", child: Text("Other")),
+              ],
+              onChanged: (val) => setState(() => _selectedMaritalStatus = val),
+            ),
+            const SizedBox(height: 32),
+
+            // --- SECTION: Contact Information ---
+            _buildSectionHeader("Contact Information"),
+            const SizedBox(height: 16),
+            
+            _buildTextField(
+              controller: _phoneController,
+              label: "Phone Number",
+              hintText: "e.g., +1234567890",
+              keyboardType: TextInputType.phone,
+              validator: (value) =>
+                  value == null || value.trim().isEmpty ? "Phone number is required" : null,
+            ),
+            const SizedBox(height: 16),
+
+            _buildTextField(
+              controller: _emailController,
+              label: "Email Address",
+              hintText: "e.g., you@example.com",
+              keyboardType: TextInputType.emailAddress,
+              validator: (value) =>
+                  value == null || value.trim().isEmpty ? "Email is required" : null,
+            ),
+            const SizedBox(height: 16),
+
+            _buildTextField(
+              controller: _addressController,
+              label: "Home Address",
+              hintText: "e.g., 123 Main St, City",
+              validator: (value) =>
+                  value == null || value.trim().isEmpty ? "Address is required" : null,
+            ),
+            const SizedBox(height: 32),
+
+            // --- SECTION: Emergency Contact ---
+            _buildSectionHeader("Emergency Contact"),
+            const SizedBox(height: 16),
+
+            _buildTextField(
+              controller: _emergencyContactNameController,
+              label: "Emergency Contact Name",
+              hintText: "e.g., Jane Doe",
+              validator: (value) =>
+                  value == null || value.trim().isEmpty ? "Emergency contact name is required" : null,
+            ),
+            const SizedBox(height: 16),
+
+            _buildTextField(
+              controller: _emergencyContactPhoneController,
+              label: "Emergency Contact Phone",
+              hintText: "e.g., +0987654321",
+              keyboardType: TextInputType.phone,
+              validator: (value) =>
+                  value == null || value.trim().isEmpty ? "Emergency contact phone is required" : null,
             ),
             const SizedBox(height: 32),
 
@@ -358,8 +481,50 @@ class _ProfileSetupFormState extends ConsumerState<ProfileSetupForm> {
             // --- SECTION: Allergies ---
             _buildSectionHeader("Allergies"),
             const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.grey.withOpacity(0.2)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.warning_amber_rounded, color: AppColors.redAccent),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text("Manage Allergies", style: TextStyle(fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 4),
+                        Text(
+                          "Update your detailed allergies, including severity and reactions.",
+                          style: TextStyle(fontSize: 13, color: Colors.grey[600]),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const AllergiesScreen()),
+                      );
+                    },
+                    child: const Text("Manage"),
+                  )
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // --- SECTION: Chronic Conditions ---
+            _buildSectionHeader("Chronic Conditions"),
+            const SizedBox(height: 8),
             Text(
-              "Add any known drug, food, or environmental allergies.",
+              "Add any existing or chronic medical conditions (e.g., Hypertension, Asthma).",
               style: TextStyle(fontSize: 13, color: Colors.grey[600]),
             ),
             const SizedBox(height: 16),
@@ -368,15 +533,15 @@ class _ProfileSetupFormState extends ConsumerState<ProfileSetupForm> {
               children: [
                 Expanded(
                   child: _buildTextField(
-                    controller: _allergyInputController,
+                    controller: _conditionInputController,
                     label: "",
-                    hintText: "e.g., Penicillin, Peanuts",
-                    onFieldSubmitted: (_) => _addAllergy(),
+                    hintText: "e.g., Diabetes",
+                    onFieldSubmitted: (_) => _addCondition(),
                   ),
                 ),
                 const SizedBox(width: 12),
                 ElevatedButton(
-                  onPressed: _addAllergy,
+                  onPressed: _addCondition,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primaryVariant,
                     foregroundColor: AppColors.primary,
@@ -391,23 +556,23 @@ class _ProfileSetupFormState extends ConsumerState<ProfileSetupForm> {
               ],
             ),
             const SizedBox(height: 12),
-            if (_allergies.isNotEmpty) ...[
+            if (_conditions.isNotEmpty) ...[
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: _allergies.map((allergy) {
+                children: _conditions.map((condition) {
                   return Chip(
-                    label: Text(allergy),
-                    backgroundColor: AppColors.redBackground,
+                    label: Text(condition),
+                    backgroundColor: AppColors.blueBackground,
                     labelStyle: const TextStyle(
-                      color: AppColors.redAccent,
+                      color: AppColors.blueAccent,
                       fontWeight: FontWeight.w600,
                     ),
-                    deleteIcon: const Icon(Icons.close, size: 16, color: AppColors.redAccent),
-                    onDeleted: () => _removeAllergy(allergy),
+                    deleteIcon: const Icon(Icons.close, size: 16, color: AppColors.blueAccent),
+                    onDeleted: () => _removeCondition(condition),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(20),
-                      side: BorderSide(color: AppColors.redAccent.withOpacity(0.1)),
+                      side: BorderSide(color: AppColors.blueAccent.withOpacity(0.1)),
                     ),
                   );
                 }).toList(),
@@ -490,16 +655,18 @@ class _ProfileSetupFormState extends ConsumerState<ProfileSetupForm> {
     String? Function(String?)? validator,
     void Function(String)? onFieldSubmitted,
   }) {
+    final borderColor = Theme.of(context).dividerColor.withValues(alpha: 0.3);
+    final fillColor = Theme.of(context).colorScheme.surface;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (label.isNotEmpty) ...[
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 8),
@@ -511,15 +678,15 @@ class _ProfileSetupFormState extends ConsumerState<ProfileSetupForm> {
           onFieldSubmitted: onFieldSubmitted,
           decoration: InputDecoration(
             hintText: hintText,
-            hintStyle: TextStyle(color: Colors.grey[400]),
+            hintStyle: TextStyle(color: Colors.grey[500]),
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.grey[200]!),
+              borderSide: BorderSide(color: borderColor),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.grey[200]!),
+              borderSide: BorderSide(color: borderColor),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
@@ -534,7 +701,7 @@ class _ProfileSetupFormState extends ConsumerState<ProfileSetupForm> {
               borderSide: const BorderSide(color: AppColors.redAccent, width: 1.5),
             ),
             filled: true,
-            fillColor: const Color(0xFFFAFAFA),
+            fillColor: fillColor,
           ),
         ),
       ],
@@ -547,20 +714,22 @@ class _ProfileSetupFormState extends ConsumerState<ProfileSetupForm> {
     required List<DropdownMenuItem<T>> items,
     required void Function(T?) onChanged,
   }) {
+    final borderColor = Theme.of(context).dividerColor.withValues(alpha: 0.3);
+    final fillColor = Theme.of(context).colorScheme.surface;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
+            color: Theme.of(context).colorScheme.onSurface,
           ),
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<T>(
-          value: value,
+          initialValue: value,
           items: items,
           onChanged: onChanged,
           validator: (val) => val == null ? "Please select a value" : null,
@@ -568,18 +737,18 @@ class _ProfileSetupFormState extends ConsumerState<ProfileSetupForm> {
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.grey[200]!),
+              borderSide: BorderSide(color: borderColor),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: Colors.grey[200]!),
+              borderSide: BorderSide(color: borderColor),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
             ),
             filled: true,
-            fillColor: const Color(0xFFFAFAFA),
+            fillColor: fillColor,
           ),
         ),
       ],

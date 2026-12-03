@@ -17,7 +17,11 @@ class AuthRepository {
     try {
       final response = await _apiClient.dio.post(
         '/auth/login',
-        data: request.toJson(),
+        data: {
+          'username': request.email,
+          'password': request.password,
+        },
+        options: Options(contentType: Headers.formUrlEncodedContentType),
       );
       // The backend response schema is open ({}), so we extract the token
       // defensively — checking both common field names.

@@ -12,7 +12,7 @@ class FlowVitalCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.grey.withOpacity(0.2), width: 1),
         boxShadow: [
@@ -34,7 +34,9 @@ class FlowVitalCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFEBEE), // Light red
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? Theme.of(context).colorScheme.errorContainer
+                        : const Color(0xFFFFEBEE),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
@@ -80,10 +82,10 @@ class FlowVitalCard extends StatelessWidget {
                     ),
                     Text(
                       "${vital.flowDay}",
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: Colors.black87,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                   ],

@@ -18,7 +18,7 @@ class HomeIndex extends _$HomeIndex {
 class GenderNotifier extends _$GenderNotifier {
   @override
   bool build() {
-    return true; // Default to female for testing as per request
+    return false;
   }
 
   void toggleGender() {

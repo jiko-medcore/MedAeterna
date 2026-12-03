@@ -3,6 +3,23 @@ import '../../../../core/theme/app_colors.dart';
 import '../../data/models/reminder_model.dart';
 import '../../../reminders/presentation/pages/add_reminder_screen.dart';
 
+/// Maps a [ReminderModel.tagType] string to a display color and icon.
+/// Keeping this mapping in the presentation layer means the model stays
+/// free of Flutter UI types.
+({Color color, IconData icon}) _resolveType(String tagType) {
+  switch (tagType) {
+    case 'appointment':
+      return (color: AppColors.primary, icon: Icons.calendar_today_outlined);
+    case 'lab':
+      return (color: AppColors.blueAccent, icon: Icons.health_and_safety_outlined);
+    case 'general':
+      return (color: Colors.orange, icon: Icons.note_alt_outlined);
+    case 'medication':
+    default:
+      return (color: const Color(0xFF009688), icon: Icons.medication_outlined);
+  }
+}
+
 class ReminderCard extends StatelessWidget {
   final ReminderModel reminder;
 
@@ -10,6 +27,8 @@ class ReminderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final resolved = _resolveType(reminder.tagType);
+
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -23,7 +42,7 @@ class ReminderCard extends StatelessWidget {
         width: 280,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(color: Colors.grey.withOpacity(0.05)),
           boxShadow: [
@@ -50,10 +69,10 @@ class ReminderCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: reminder.tagColor.withOpacity(0.1),
+                  color: resolved.color.withOpacity(0.1),
                   borderRadius: BorderRadius.circular(16),
                 ),
-                child: Icon(reminder.icon, color: reminder.tagColor, size: 28),
+                child: Icon(resolved.icon, color: resolved.color, size: 28),
               ),
             const SizedBox(width: 16),
             Expanded(
@@ -69,7 +88,7 @@ class ReminderCard extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: reminder.isCompleted
                           ? Colors.green.withOpacity(0.1)
-                          : reminder.tagColor.withOpacity(0.1),
+                          : resolved.color.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
@@ -77,7 +96,7 @@ class ReminderCard extends StatelessWidget {
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: reminder.isCompleted
                             ? Colors.green
-                            : reminder.tagColor,
+                            : resolved.color,
                         fontWeight: FontWeight.bold,
                       ),
                     ),

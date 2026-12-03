@@ -13,6 +13,7 @@ class VitalsCard extends StatelessWidget {
   final Color? titleColor;
   final String? secondaryTitle;
   final String? secondarySubtitle;
+  final List<String>? titlesList;
 
   const VitalsCard({
     super.key,
@@ -27,6 +28,7 @@ class VitalsCard extends StatelessWidget {
     this.titleColor,
     this.secondaryTitle,
     this.secondarySubtitle,
+    this.titlesList,
   });
 
   @override
@@ -79,7 +81,6 @@ class VitalsCard extends StatelessWidget {
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(
                                 fontWeight: FontWeight.bold,
-                                color: const Color(0xFF1A1C1E),
                               ),
                         ),
                         if (secondarySubtitle != null)
@@ -104,18 +105,34 @@ class VitalsCard extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    title,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: titleColor ?? const Color(0xFF1A1C1E),
+                  if (titlesList != null && titlesList!.length > 1)
+                    SizedBox(
+                      height: 28,
+                      child: PageView(
+                        children: titlesList!.map((t) => Text(
+                          t,
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: titleColor,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        )).toList(),
+                      ),
+                    )
+                  else
+                    Text(
+                      titlesList != null && titlesList!.isNotEmpty ? titlesList!.first : title,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: titleColor,
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
                   const SizedBox(height: 4),
                   Text(
                     subtitle,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Colors.grey[600], // AppColors.textSecondary
+                      color: Colors.grey[600],
                     ),
                   ),
                 ],

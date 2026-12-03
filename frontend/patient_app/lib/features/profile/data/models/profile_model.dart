@@ -1,5 +1,6 @@
 class ProfileModel {
   final String id;
+  final String? medicalId;
   final String firstName;
   final String lastName;
   final String? middleName;
@@ -17,6 +18,7 @@ class ProfileModel {
 
   ProfileModel({
     required this.id,
+    this.medicalId,
     required this.firstName,
     required this.lastName,
     this.middleName,
@@ -36,6 +38,7 @@ class ProfileModel {
   factory ProfileModel.fromJson(Map<String, dynamic> json) {
     return ProfileModel(
       id: json['id'] ?? '',
+      medicalId: json['medical_id'],
       firstName: json['first_name'] ?? '',
       lastName: json['last_name'] ?? '',
       middleName: json['middle_name'],
@@ -51,7 +54,9 @@ class ProfileModel {
       emergencyContactName: json['emergency_contact_name'],
       emergencyContactPhone: json['emergency_contact_phone'],
       profileImageUrl: json['profile_image_url'],
-      fhirMetadata: json['fhir_metadata'] ?? {},
+      fhirMetadata: json['fhir_metadata'] is Map
+          ? Map<String, dynamic>.from(json['fhir_metadata'] as Map)
+          : <String, dynamic>{},
     );
   }
 
@@ -76,17 +81,33 @@ class ProfileModel {
   }
 
   String get fullName {
-    if (middleName != null && middleName!.isNotEmpty) {
-      return '$firstName $middleName $lastName';
-    }
-    return '$firstName $lastName';
+    final parts = [
+      firstName,
+      if (middleName != null && middleName!.trim().isNotEmpty) middleName!,
+      lastName,
+    ].map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    return parts.join(' ');
   }
 
-  double? get height => fhirMetadata['height'] != null ? (fhirMetadata['height'] as num).toDouble() : null;
-  double? get weight => fhirMetadata['weight'] != null ? (fhirMetadata['weight'] as num).toDouble() : null;
+  double? _parseMetric(dynamic value) {
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value);
+    return null;
+  }
+
+  double? get height => _parseMetric(fhirMetadata['height']);
+  double? get weight => _parseMetric(fhirMetadata['weight']);
   String? get genotype => fhirMetadata['genotype'];
   List<String> get allergies {
     final list = fhirMetadata['allergies'];
+    if (list is List) {
+      return list.map((e) => e.toString()).toList();
+    }
+    return [];
+  }
+
+  List<String> get chronicConditions {
+    final list = fhirMetadata['chronic_conditions'];
     if (list is List) {
       return list.map((e) => e.toString()).toList();
     }
