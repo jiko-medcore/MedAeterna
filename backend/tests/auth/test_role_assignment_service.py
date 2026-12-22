@@ -7,12 +7,10 @@ from app.modules.auth import role_assignment_service as service
 
 
 def _role_query(mocker, role):
-    """Role lookup query mock compatible with execute() returning rows."""
     query = mocker.Mock()
-    for method in ("select", "eq", "is_", "maybe_single", "limit"):
+    for method in ("select", "eq", "is_", "maybe_single"):
         getattr(query, method).return_value = query
-    data = role if isinstance(role, list) else ([] if role is None else [role])
-    query.execute.return_value = mocker.Mock(data=data)
+    query.execute.return_value = mocker.Mock(data=role)
     return query
 
 
