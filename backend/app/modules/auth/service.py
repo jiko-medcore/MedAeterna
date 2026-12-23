@@ -25,19 +25,14 @@ def signup_user(email: str, password: str):
         "password": password,
     })
 
-    # Email confirmation required
-    if not res.session:
-        return {
-            "status": "pending_verification",
-            "message": "Check your email to confirm account",
-        }
-
-    # User is immediately available
-    user = res.user
-    if not user:
+    # Both immediate and email-confirmation signups must expose a verified Auth user ID
+    # before we can safely provision the profile and canonical patient role.
+    user = getattr(res, "user", None)
+    raw_user_id = getattr(user, "id", None) if user is not None else None
+    if not user or not raw_user_id:
         raise HTTPException(status_code=500, detail="Signup failed")
 
-    user_id = str(user.id)
+    user_id = str(raw_user_id)
     try:
         # Resolve canonical patient role before writes (fail-closed on ambiguity/missing).
         patient_role = resolve_canonical_role(
@@ -59,6 +54,8 @@ def signup_user(email: str, password: str):
             logger.info("Signup profile insert was idempotent for existing profile")
 
         # Idempotent onboarding assignment (no-op if already active; reactivates revoked).
+        # Runs for both immediate and pending-verification signups so confirmed patients
+        # already hold the canonical patient role before first login/me reconciliation.
         assign_onboarding_role(
             target_user_id=user_id,
             role_name="patient",
@@ -84,6 +81,13 @@ def signup_user(email: str, password: str):
             logger.exception("Failed to rollback auth user after signup onboarding failure")
         logger.warning("Signup onboarding failed: %s", type(exc).__name__)
         raise HTTPException(status_code=500, detail="Signup failed") from exc
+
+    # Email confirmation required (profile + canonical patient role already provisioned)
+    if not res.session:
+        return {
+            "status": "pending_verification",
+            "message": "Check your email to confirm account",
+        }
 
     return {
         "status": "success",

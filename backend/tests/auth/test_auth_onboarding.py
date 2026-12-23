@@ -363,17 +363,144 @@ def test_signup_user_success_assigns_canonical_role_and_no_rollback(mocker):
     admin.auth.admin.delete_user.assert_not_called()
 
 
-def test_signup_user_pending_verification_returns_early(mocker):
+def test_signup_user_pending_verification_assigns_canonical_role_before_returning(mocker):
+    user_id = str(uuid4())
+    role = _canonical_patient_role()
+    call_order = []
+
+    def _resolve(**_kwargs):
+        call_order.append("resolve")
+        return role
+
+    def _assign(**kwargs):
+        call_order.append("assign")
+        assert kwargs["target_user_id"] == user_id
+        assert kwargs["role_name"] == "patient"
+        assert kwargs["organization_id"] is None
+        assert kwargs["role_id"] == role["id"]
+        return {"status": "active", "action": "assigned"}
+
+    mocker.patch.object(auth_service, "resolve_canonical_role", side_effect=_resolve)
+    mocker.patch.object(auth_service, "assign_onboarding_role", side_effect=_assign)
+
     client = mocker.patch.object(auth_service, "supabase")
-    client.auth.sign_up.return_value = SimpleNamespace(session=None, user=None)
+    client.auth.sign_up.return_value = SimpleNamespace(
+        session=None,
+        user=SimpleNamespace(id=user_id),
+    )
 
     admin = mocker.patch.object(auth_service, "supabase_admin")
+    profile_insert_q = _Query(data=[{"id": user_id}])
+    admin.table.return_value = profile_insert_q
+
+    result = auth_service.signup_user("new@example.com", "pw")
+
+    assert result == {
+        "status": "pending_verification",
+        "message": "Check your email to confirm account",
+    }
+    assert call_order == ["resolve", "assign"]
+    assert profile_insert_q.inserts == [{"id": user_id, "email": "new@example.com"}]
+    admin.auth.admin.delete_user.assert_not_called()
+
+
+@pytest.mark.parametrize("auth_user", [None, SimpleNamespace(id=None), SimpleNamespace(id="")])
+def test_signup_user_fails_closed_when_auth_user_id_missing(mocker, auth_user):
+    client = mocker.patch.object(auth_service, "supabase")
+    client.auth.sign_up.return_value = SimpleNamespace(session=None, user=auth_user)
+
+    admin = mocker.patch.object(auth_service, "supabase_admin")
+    resolve_mock = mocker.patch.object(auth_service, "resolve_canonical_role")
     assign_mock = mocker.patch.object(auth_service, "assign_onboarding_role")
+
+    with pytest.raises(HTTPException) as err:
+        auth_service.signup_user("new@example.com", "pw")
+
+    assert err.value.status_code == 500
+    assert err.value.detail == "Signup failed"
+    resolve_mock.assert_not_called()
+    assign_mock.assert_not_called()
+    admin.table.assert_not_called()
+    admin.auth.admin.delete_user.assert_not_called()
+
+
+def test_signup_user_pending_verification_rolls_back_when_patient_role_missing(mocker):
+    user_id = str(uuid4())
+    client = mocker.patch.object(auth_service, "supabase")
+    client.auth.sign_up.return_value = SimpleNamespace(
+        session=None,
+        user=SimpleNamespace(id=user_id),
+    )
+
+    mocker.patch.object(
+        auth_service,
+        "resolve_canonical_role",
+        side_effect=HTTPException(status_code=404, detail="Role not found"),
+    )
+    assign_mock = mocker.patch.object(auth_service, "assign_onboarding_role")
+    admin = mocker.patch.object(auth_service, "supabase_admin")
+
+    with pytest.raises(HTTPException) as err:
+        auth_service.signup_user("new@example.com", "pw")
+
+    assert err.value.status_code == 404
+    assign_mock.assert_not_called()
+    admin.table.assert_not_called()
+    admin.auth.admin.delete_user.assert_called_once_with(user_id)
+
+
+def test_signup_user_pending_verification_rolls_back_on_assignment_failure(mocker):
+    user_id = str(uuid4())
+    role = _canonical_patient_role()
+    mocker.patch.object(auth_service, "resolve_canonical_role", return_value=role)
+
+    client = mocker.patch.object(auth_service, "supabase")
+    client.auth.sign_up.return_value = SimpleNamespace(
+        session=None,
+        user=SimpleNamespace(id=user_id),
+    )
+
+    admin = mocker.patch.object(auth_service, "supabase_admin")
+    admin.table.return_value = _Query(data=[{"id": user_id}])
+    mocker.patch.object(
+        auth_service,
+        "assign_onboarding_role",
+        side_effect=RuntimeError("rpc failed"),
+    )
+
+    with pytest.raises(HTTPException) as err:
+        auth_service.signup_user("new@example.com", "pw")
+
+    assert err.value.status_code == 500
+    admin.auth.admin.delete_user.assert_called_once_with(user_id)
+
+
+def test_signup_user_pending_verification_retry_is_idempotent(mocker):
+    user_id = str(uuid4())
+    role = _canonical_patient_role()
+    mocker.patch.object(auth_service, "resolve_canonical_role", return_value=role)
+
+    client = mocker.patch.object(auth_service, "supabase")
+    client.auth.sign_up.return_value = SimpleNamespace(
+        session=None,
+        user=SimpleNamespace(id=user_id),
+    )
+
+    admin = mocker.patch.object(auth_service, "supabase_admin")
+    admin.table.return_value = _Query(
+        data=None,
+        execute_side_effect=_api_error("23505", "duplicate key value violates unique constraint"),
+    )
+    assign_mock = mocker.patch.object(
+        auth_service,
+        "assign_onboarding_role",
+        return_value={"status": "active", "action": "noop"},
+    )
 
     result = auth_service.signup_user("new@example.com", "pw")
 
     assert result["status"] == "pending_verification"
-    assign_mock.assert_not_called()
+    assign_mock.assert_called_once()
     admin.auth.admin.delete_user.assert_not_called()
 
 
