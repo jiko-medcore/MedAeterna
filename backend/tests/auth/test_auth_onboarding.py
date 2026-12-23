@@ -275,58 +275,49 @@ def test_assign_onboarding_role_does_not_swallow_other_db_errors(mocker):
         )
 
 
-def test_ensure_profile_exists_is_idempotent_when_active_assignment_exists(mocker):
+def test_ensure_profile_exists_is_idempotent_when_profile_exists(mocker):
     user_id = str(uuid4())
-    role = _canonical_patient_role()
-    mocker.patch.object(auth_service, "resolve_canonical_role", return_value=role)
-
-    admin = mocker.patch.object(auth_service, "supabase_admin")
-    # Two calls => profile check + assignment check each time.
-    admin.table.side_effect = [
-        _Query(data=[{"id": user_id}]),
-        _Query(data=[{"id": str(uuid4())}]),
-        _Query(data=[{"id": user_id}]),
-        _Query(data=[{"id": str(uuid4())}]),
-    ]
-
+    resolve_mock = mocker.patch.object(auth_service, "resolve_canonical_role")
     assign_mock = mocker.patch.object(auth_service, "assign_onboarding_role")
 
+    admin = mocker.patch.object(auth_service, "supabase_admin")
+    admin.table.side_effect = [
+        _Query(data=[{"id": user_id}]),
+        _Query(data=[{"id": user_id}]),
+    ]
+
     auth_service.ensure_profile_exists(user_id, "u@example.com")
     auth_service.ensure_profile_exists(user_id, "u@example.com")
 
+    assert [call.args[0] for call in admin.table.call_args_list] == ["profiles", "profiles"]
+    resolve_mock.assert_not_called()
     assign_mock.assert_not_called()
+    admin.rpc.assert_not_called()
 
 
-def test_ensure_profile_exists_creates_profile_and_assigns_when_missing(mocker):
+def test_ensure_profile_exists_creates_missing_profile_without_assigning_role(mocker):
     user_id = str(uuid4())
-    role = _canonical_patient_role()
-    mocker.patch.object(auth_service, "resolve_canonical_role", return_value=role)
+    resolve_mock = mocker.patch.object(auth_service, "resolve_canonical_role")
+    assign_mock = mocker.patch.object(auth_service, "assign_onboarding_role")
 
     admin = mocker.patch.object(auth_service, "supabase_admin")
     profile_missing_q = _Query(data=[])
     profile_insert_q = _Query(data=[{"id": user_id}])
-    no_active_assignment_q = _Query(data=[])
-    admin.table.side_effect = [profile_missing_q, profile_insert_q, no_active_assignment_q]
-
-    assign_mock = mocker.patch.object(
-        auth_service, "assign_onboarding_role", return_value={"status": "active"}
-    )
+    admin.table.side_effect = [profile_missing_q, profile_insert_q]
 
     auth_service.ensure_profile_exists(user_id, "u@example.com")
 
     assert profile_insert_q.inserts == [{"id": user_id, "email": "u@example.com"}]
-    assign_mock.assert_called_once()
-    kwargs = assign_mock.call_args.kwargs
-    assert kwargs["target_user_id"] == user_id
-    assert kwargs["role_id"] == role["id"]
-    assert kwargs["role_name"] == "patient"
-    assert kwargs["organization_id"] is None
+    assert [call.args[0] for call in admin.table.call_args_list] == ["profiles", "profiles"]
+    resolve_mock.assert_not_called()
+    assign_mock.assert_not_called()
+    admin.rpc.assert_not_called()
 
 
 def test_ensure_profile_exists_tolerates_profile_unique_race(mocker):
     user_id = str(uuid4())
-    role = _canonical_patient_role()
-    mocker.patch.object(auth_service, "resolve_canonical_role", return_value=role)
+    resolve_mock = mocker.patch.object(auth_service, "resolve_canonical_role")
+    assign_mock = mocker.patch.object(auth_service, "assign_onboarding_role")
 
     admin = mocker.patch.object(auth_service, "supabase_admin")
     profile_missing_q = _Query(data=[])
@@ -334,14 +325,14 @@ def test_ensure_profile_exists_tolerates_profile_unique_race(mocker):
         data=None,
         execute_side_effect=_api_error("23505", "duplicate key value violates unique constraint"),
     )
-    active_assignment_q = _Query(data=[{"id": str(uuid4())}])
-    admin.table.side_effect = [profile_missing_q, profile_insert_q, active_assignment_q]
-
-    assign_mock = mocker.patch.object(auth_service, "assign_onboarding_role")
+    admin.table.side_effect = [profile_missing_q, profile_insert_q]
 
     auth_service.ensure_profile_exists(user_id, "u@example.com")
 
+    assert [call.args[0] for call in admin.table.call_args_list] == ["profiles", "profiles"]
+    resolve_mock.assert_not_called()
     assign_mock.assert_not_called()
+    admin.rpc.assert_not_called()
 
 
 def test_signup_user_success_assigns_canonical_role_and_no_rollback(mocker):
@@ -591,8 +582,60 @@ def test_assign_onboarding_role_org_admin_requires_org_scope(mocker):
     assert admin.rpc.call_args.args[1]["p_role_id"] == role["id"]
 
 
-def test_signup_and_login_fail_closed_on_ambiguous_patient_role(mocker):
-    """Ambiguous canonical role resolution must fail before any profile/role writes."""
+@pytest.mark.parametrize(
+    "account_category",
+    ["staff", "practitioner", "org_admin", "system_admin", "existing_patient"],
+)
+def test_login_user_reconciles_profile_without_assigning_patient_role(mocker, account_category):
+    user_id = str(uuid4())
+    email = f"{account_category}@example.com"
+    client = mocker.patch.object(auth_service, "supabase")
+    client.auth.sign_in_with_password.return_value = SimpleNamespace(
+        user=SimpleNamespace(id=user_id, email=email),
+        session=SimpleNamespace(access_token="access-token"),
+    )
+    admin = mocker.patch.object(auth_service, "supabase_admin")
+    admin.table.return_value = _Query(data=[{"id": user_id}])
+    resolve_mock = mocker.patch.object(auth_service, "resolve_canonical_role")
+    assign_mock = mocker.patch.object(auth_service, "assign_onboarding_role")
+
+    result = auth_service.login_user(email, "pw")
+
+    assert result["access_token"] == "access-token"
+    assert result["user"]["id"] == user_id
+    assert [call.args[0] for call in admin.table.call_args_list] == ["profiles"]
+    resolve_mock.assert_not_called()
+    assign_mock.assert_not_called()
+    admin.rpc.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "account_category",
+    ["staff", "practitioner", "org_admin", "system_admin", "existing_patient"],
+)
+def test_auth_me_reconciles_profile_without_assigning_patient_role(mocker, account_category):
+    from app.modules.auth import router as auth_router
+
+    user_id = str(uuid4())
+    user = {"id": user_id, "email": f"{account_category}@example.com"}
+    admin = mocker.patch.object(auth_service, "supabase_admin")
+    admin.table.return_value = _Query(data=[{"id": user_id}])
+    resolve_mock = mocker.patch.object(auth_service, "resolve_canonical_role")
+    assign_mock = mocker.patch.object(auth_service, "assign_onboarding_role")
+
+    first = auth_router.me(current_user=user)
+    second = auth_router.me(current_user=user)
+
+    assert first == user
+    assert second == user
+    assert [call.args[0] for call in admin.table.call_args_list] == ["profiles", "profiles"]
+    resolve_mock.assert_not_called()
+    assign_mock.assert_not_called()
+    admin.rpc.assert_not_called()
+
+
+def test_signup_fails_closed_on_ambiguous_patient_role_while_login_still_succeeds(mocker):
+    """Ambiguous patient role resolution must fail signup before writes, while login only reconciles profile."""
     user_id = str(uuid4())
     client = mocker.patch.object(auth_service, "supabase")
     client.auth.sign_up.return_value = SimpleNamespace(
@@ -615,7 +658,7 @@ def test_signup_and_login_fail_closed_on_ambiguous_patient_role(mocker):
     admin.table.assert_not_called()
     admin.auth.admin.delete_user.assert_called_once_with(user_id)
 
-    with pytest.raises(HTTPException) as err:
-        auth_service.login_user("u@example.com", "pw")
-    assert err.value.status_code == 409
-    admin.table.assert_not_called()
+    admin.table.return_value = _Query(data=[{"id": user_id}])
+    result = auth_service.login_user("u@example.com", "pw")
+    assert result["access_token"] == "tok"
+    assert [call.args[0] for call in admin.table.call_args_list] == ["profiles"]

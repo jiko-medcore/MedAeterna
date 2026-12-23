@@ -96,15 +96,10 @@ def ensure_profile_exists(user_id: str, user_email: str):
     """
     Ensure a profiles row exists for authenticated users. Sync Supabase Auth -> DB.
     Idempotent and safe for repeated login/me reconciliation calls.
-    """
-    # ---- Resolve canonical global patient role first (fail-closed) ----
-    patient_role = resolve_canonical_role(
-        role_name="patient",
-        organization_id=None,
-        role_type="system",
-    )
-    role_id = str(patient_role["id"])
 
+    General profile reconciliation must never resolve or assign clinical/admin roles;
+    explicit patient role assignment happens only during public patient signup.
+    """
     # ---- Check if profile exists ----
     profile = (
         supabase_admin
@@ -124,32 +119,6 @@ def ensure_profile_exists(user_id: str, user_email: str):
         except Exception as exc:
             if not _is_unique_violation(exc):
                 raise
-
-    # ---- Check if canonical active assignment already exists (idempotent fast path) ----
-    role_check = (
-        supabase_admin
-        .table("user_roles")
-        .select("id")
-        .eq("user_id", user_id)
-        .eq("role_id", role_id)
-        .is_("organization_id", "null")
-        .eq("status", "active")
-        .limit(1)
-        .execute()
-    )
-
-    if role_check.data:
-        return  # already onboarded (idempotent)
-
-    # Pass the already-validated canonical role to avoid a second name-based lookup.
-    assign_onboarding_role(
-        target_user_id=user_id,
-        role_name="patient",
-        organization_id=None,
-        actor_id=None,
-        reason="Patient role provisioned during account reconciliation",
-        role_id=role_id,
-    )
 
 
 # ---- Login Service [email & password] -----
