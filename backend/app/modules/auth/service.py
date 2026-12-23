@@ -1,5 +1,7 @@
 import logging
 
+from typing import Any
+
 from fastapi import HTTPException
 from postgrest.exceptions import APIError as PostgrestAPIError
 
@@ -18,6 +20,22 @@ def _is_unique_violation(exc: Exception) -> bool:
     return isinstance(exc, PostgrestAPIError) and getattr(exc, "code", None) == "23505"
 
 
+def _has_verified_new_account_session(res: Any) -> bool:
+    """Return True only when sign_up() returned an authenticated session.
+
+    In Supabase Auth (GoTrue), POST /signup only issues a session when a new
+    account is created with auto-confirm enabled. Responses without a session
+    (pending email confirmation, obfuscated duplicate confirmed accounts, or
+    duplicate unconfirmed accounts) cannot positively prove that the current
+    request created the Auth user, so callers must fail closed on role
+    assignment and rollback.
+    """
+    session = getattr(res, "session", None)
+    if session is None:
+        return False
+    return bool(getattr(session, "access_token", None))
+
+
 # ----- Signup Service [email & password] -----
 def signup_user(email: str, password: str):
     res = supabase.auth.sign_up({
@@ -25,12 +43,24 @@ def signup_user(email: str, password: str):
         "password": password,
     })
 
-    # Both immediate and email-confirmation signups must expose a verified Auth user ID
-    # before we can safely provision the profile and canonical patient role.
     user = getattr(res, "user", None)
     raw_user_id = getattr(user, "id", None) if user is not None else None
     if not user or not raw_user_id:
         raise HTTPException(status_code=500, detail="Signup failed")
+
+    # Fail closed when sign_up() does not return an authenticated session:
+    # without a session, GoTrue responses for new unconfirmed users, duplicate
+    # unconfirmed users, and obfuscated duplicate confirmed users cannot
+    # positively prove that this request created the account. Never assign a
+    # patient role or call delete_user() on an unproven/ambiguous account.
+    if not _has_verified_new_account_session(res):
+        logger.info(
+            "Signup returned no authenticated session; skipping role assignment and rollback"
+        )
+        return {
+            "status": "pending_verification",
+            "message": "Check your email to confirm account",
+        }
 
     user_id = str(raw_user_id)
     try:
@@ -54,8 +84,6 @@ def signup_user(email: str, password: str):
             logger.info("Signup profile insert was idempotent for existing profile")
 
         # Idempotent onboarding assignment (no-op if already active; reactivates revoked).
-        # Runs for both immediate and pending-verification signups so confirmed patients
-        # already hold the canonical patient role before first login/me reconciliation.
         assign_onboarding_role(
             target_user_id=user_id,
             role_name="patient",
@@ -66,9 +94,8 @@ def signup_user(email: str, password: str):
         )
 
     except HTTPException:
-        # Genuine onboarding failure for a newly created account: rollback the
-        # just-created auth user. Do NOT delete pre-existing accounts; this path
-        # only runs for the user created by this signup call above.
+        # Genuine onboarding failure for a newly created account (ownership proven by
+        # authenticated session): rollback the just-created auth user.
         try:
             supabase_admin.auth.admin.delete_user(user_id)
         except Exception:
@@ -81,13 +108,6 @@ def signup_user(email: str, password: str):
             logger.exception("Failed to rollback auth user after signup onboarding failure")
         logger.warning("Signup onboarding failed: %s", type(exc).__name__)
         raise HTTPException(status_code=500, detail="Signup failed") from exc
-
-    # Email confirmation required (profile + canonical patient role already provisioned)
-    if not res.session:
-        return {
-            "status": "pending_verification",
-            "message": "Check your email to confirm account",
-        }
 
     return {
         "status": "success",

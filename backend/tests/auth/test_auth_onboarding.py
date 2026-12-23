@@ -363,35 +363,18 @@ def test_signup_user_success_assigns_canonical_role_and_no_rollback(mocker):
     admin.auth.admin.delete_user.assert_not_called()
 
 
-def test_signup_user_pending_verification_assigns_canonical_role_before_returning(mocker):
+def test_signup_user_without_session_fails_closed_on_role_assignment_and_rollback(mocker):
+    """Without a session, sign_up() cannot prove new-account ownership; fail closed."""
     user_id = str(uuid4())
-    role = _canonical_patient_role()
-    call_order = []
-
-    def _resolve(**_kwargs):
-        call_order.append("resolve")
-        return role
-
-    def _assign(**kwargs):
-        call_order.append("assign")
-        assert kwargs["target_user_id"] == user_id
-        assert kwargs["role_name"] == "patient"
-        assert kwargs["organization_id"] is None
-        assert kwargs["role_id"] == role["id"]
-        return {"status": "active", "action": "assigned"}
-
-    mocker.patch.object(auth_service, "resolve_canonical_role", side_effect=_resolve)
-    mocker.patch.object(auth_service, "assign_onboarding_role", side_effect=_assign)
-
     client = mocker.patch.object(auth_service, "supabase")
     client.auth.sign_up.return_value = SimpleNamespace(
         session=None,
-        user=SimpleNamespace(id=user_id),
+        user=SimpleNamespace(id=user_id, identities=[SimpleNamespace(id="id-1")]),
     )
 
     admin = mocker.patch.object(auth_service, "supabase_admin")
-    profile_insert_q = _Query(data=[{"id": user_id}])
-    admin.table.return_value = profile_insert_q
+    resolve_mock = mocker.patch.object(auth_service, "resolve_canonical_role")
+    assign_mock = mocker.patch.object(auth_service, "assign_onboarding_role")
 
     result = auth_service.signup_user("new@example.com", "pw")
 
@@ -399,8 +382,54 @@ def test_signup_user_pending_verification_assigns_canonical_role_before_returnin
         "status": "pending_verification",
         "message": "Check your email to confirm account",
     }
-    assert call_order == ["resolve", "assign"]
-    assert profile_insert_q.inserts == [{"id": user_id, "email": "new@example.com"}]
+    resolve_mock.assert_not_called()
+    assign_mock.assert_not_called()
+    admin.table.assert_not_called()
+    admin.auth.admin.delete_user.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "case_name,user_obj,session_obj",
+    [
+        (
+            "duplicate_confirmed_obfuscated",
+            SimpleNamespace(id=str(uuid4()), identities=[], email_confirmed_at="2026-01-01T00:00:00Z"),
+            None,
+        ),
+        (
+            "duplicate_unconfirmed_existing",
+            SimpleNamespace(id=str(uuid4()), identities=[SimpleNamespace(id="id-1")], email_confirmed_at=None),
+            None,
+        ),
+        (
+            "duplicate_user_id_without_session",
+            SimpleNamespace(id=str(uuid4())),
+            None,
+        ),
+        (
+            "session_without_access_token",
+            SimpleNamespace(id=str(uuid4())),
+            SimpleNamespace(access_token=None),
+        ),
+    ],
+)
+def test_signup_user_duplicate_or_unproven_ownership_never_assigns_role_or_deletes_user(
+    mocker, case_name, user_obj, session_obj
+):
+    """Duplicate/unproven responses must never convert existing accounts or call delete_user."""
+    client = mocker.patch.object(auth_service, "supabase")
+    client.auth.sign_up.return_value = SimpleNamespace(session=session_obj, user=user_obj)
+
+    admin = mocker.patch.object(auth_service, "supabase_admin")
+    resolve_mock = mocker.patch.object(auth_service, "resolve_canonical_role")
+    assign_mock = mocker.patch.object(auth_service, "assign_onboarding_role")
+
+    result = auth_service.signup_user(f"{case_name}@example.com", "pw")
+
+    assert result["status"] == "pending_verification"
+    resolve_mock.assert_not_called()
+    assign_mock.assert_not_called()
+    admin.table.assert_not_called()
     admin.auth.admin.delete_user.assert_not_called()
 
 
@@ -424,11 +453,11 @@ def test_signup_user_fails_closed_when_auth_user_id_missing(mocker, auth_user):
     admin.auth.admin.delete_user.assert_not_called()
 
 
-def test_signup_user_pending_verification_rolls_back_when_patient_role_missing(mocker):
+def test_signup_user_rolls_back_when_patient_role_missing_with_verified_session(mocker):
     user_id = str(uuid4())
     client = mocker.patch.object(auth_service, "supabase")
     client.auth.sign_up.return_value = SimpleNamespace(
-        session=None,
+        session=SimpleNamespace(access_token="tok"),
         user=SimpleNamespace(id=user_id),
     )
 
@@ -449,59 +478,52 @@ def test_signup_user_pending_verification_rolls_back_when_patient_role_missing(m
     admin.auth.admin.delete_user.assert_called_once_with(user_id)
 
 
-def test_signup_user_pending_verification_rolls_back_on_assignment_failure(mocker):
+def test_signup_user_rolls_back_on_profile_insert_failure_with_verified_session(mocker):
     user_id = str(uuid4())
     role = _canonical_patient_role()
     mocker.patch.object(auth_service, "resolve_canonical_role", return_value=role)
 
     client = mocker.patch.object(auth_service, "supabase")
     client.auth.sign_up.return_value = SimpleNamespace(
-        session=None,
-        user=SimpleNamespace(id=user_id),
-    )
-
-    admin = mocker.patch.object(auth_service, "supabase_admin")
-    admin.table.return_value = _Query(data=[{"id": user_id}])
-    mocker.patch.object(
-        auth_service,
-        "assign_onboarding_role",
-        side_effect=RuntimeError("rpc failed"),
-    )
-
-    with pytest.raises(HTTPException) as err:
-        auth_service.signup_user("new@example.com", "pw")
-
-    assert err.value.status_code == 500
-    admin.auth.admin.delete_user.assert_called_once_with(user_id)
-
-
-def test_signup_user_pending_verification_retry_is_idempotent(mocker):
-    user_id = str(uuid4())
-    role = _canonical_patient_role()
-    mocker.patch.object(auth_service, "resolve_canonical_role", return_value=role)
-
-    client = mocker.patch.object(auth_service, "supabase")
-    client.auth.sign_up.return_value = SimpleNamespace(
-        session=None,
+        session=SimpleNamespace(access_token="tok"),
         user=SimpleNamespace(id=user_id),
     )
 
     admin = mocker.patch.object(auth_service, "supabase_admin")
     admin.table.return_value = _Query(
         data=None,
-        execute_side_effect=_api_error("23505", "duplicate key value violates unique constraint"),
+        execute_side_effect=RuntimeError("db write error"),
     )
-    assign_mock = mocker.patch.object(
+    assign_mock = mocker.patch.object(auth_service, "assign_onboarding_role")
+
+    with pytest.raises(HTTPException) as err:
+        auth_service.signup_user("new@example.com", "pw")
+
+    assert err.value.status_code == 500
+    assign_mock.assert_not_called()
+    admin.auth.admin.delete_user.assert_called_once_with(user_id)
+
+
+def test_signup_user_rollback_failure_does_not_mask_original_error(mocker):
+    user_id = str(uuid4())
+    client = mocker.patch.object(auth_service, "supabase")
+    client.auth.sign_up.return_value = SimpleNamespace(
+        session=SimpleNamespace(access_token="tok"),
+        user=SimpleNamespace(id=user_id),
+    )
+    mocker.patch.object(
         auth_service,
-        "assign_onboarding_role",
-        return_value={"status": "active", "action": "noop"},
+        "resolve_canonical_role",
+        side_effect=HTTPException(status_code=409, detail="Ambiguous role resolution"),
     )
+    admin = mocker.patch.object(auth_service, "supabase_admin")
+    admin.auth.admin.delete_user.side_effect = RuntimeError("admin delete failed")
 
-    result = auth_service.signup_user("new@example.com", "pw")
+    with pytest.raises(HTTPException) as err:
+        auth_service.signup_user("new@example.com", "pw")
 
-    assert result["status"] == "pending_verification"
-    assign_mock.assert_called_once()
-    admin.auth.admin.delete_user.assert_not_called()
+    assert err.value.status_code == 409
+    admin.auth.admin.delete_user.assert_called_once_with(user_id)
 
 
 def test_signup_user_rolls_back_newly_created_user_on_real_onboarding_failure(mocker):
